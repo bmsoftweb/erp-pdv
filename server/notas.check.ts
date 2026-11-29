@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import { pool } from './db.js';
 import { comST, montarDocumento } from './notas.js';
 
+/** UF do PAF da filial (sys_empresas.paf_uf): 'SC' nos casos do PAF; null no fim, para a filial sem PAF */
+let pafUfTeste: string | null = 'SC';
 const grupoTrib = { grupo_trib_id: 1, grupo_descricao: 'Revenda', grupo_ativo: 1, origem: 0, cfop_dentro_uf: '5102', cfop_fora_uf: '6102', csosn: '102', aliquota_credito_sn: 0, cst_icms: null, aliquota_icms: 0, cst_pis: '49', aliquota_pis: 0, cst_cofins: '49', aliquota_cofins: 0, cst_ibscbs: null, cclass_trib: null };
 (pool as any).query = async (sql: string, params: any[] = []) => {
   if (sql.includes('FROM nfe_series')) return [[{ serie: 1 }]];
   if (sql.includes('FROM sys_paf')) return [[{ versao: '9.8.7' }]];
+  if (sql.includes('FROM sys_empresas')) return [[{ paf_uf: pafUfTeste }]];
   if (sql.includes('FROM cad_produtos p'))
     return [[
       { id: 1, ativo: 1, sku: 'A', nome: 'Arroz', ncm: '10063021', codigo_barras: '7891234567895', unidade: 'UN', preco_venda: '10.00', iat: 'A', ...grupoTrib, cst_ibscbs: '200', cclass_trib: '200003' },
@@ -96,6 +99,15 @@ assert.equal(comST({ csosn: '500' }, true), true);
 assert.equal(comST({ csosn: '102', cst_icms: '60' }, true), false);
 assert.equal(comST({ cst_icms: '60' }, false), true);
 assert.equal(comST({ cst_icms: '00' }, false), false);
+
+// Filial sem PAF-NFC-e: sem obsFisco "PAF", verProc só com o nome do app e intermediador do pagamento opcional
+pafUfTeste = null;
+const semPaf: any = (await montarDocumento({ ...venda, pagamentos: [{ tPag: '01', valor: 50, intermediadorId: 0 }] } as any, emit, 0, 1)).documento;
+assert.equal(semPaf.informacoesAdicionais, undefined);
+assert.equal(semPaf.ide.versaoProcesso, 'BM-PDV');
+assert.deepEqual(semPaf.pagamentos[0], { forma: '01', valor: 50, indPag: 0 });
+// Outros (99) sem intermediador: a descrição é o nome do meio
+assert.ok((await montarDocumento({ ...venda, ajusteTotal: 0, pagamentos: [{ tPag: '99', valor: 39.99, intermediadorId: 0 }] } as any, emit, 0, 1)).documento.pagamentos[0].descricao);
 
 console.log('notas: ok');
 process.exit(0);

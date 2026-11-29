@@ -6,6 +6,7 @@ import { MEIOS_PAGAMENTO, nomeMeioPagamento, totalDoItem, modeloDoDocumento, dig
 import { imprimirDanfe, erroDe, emContingencia, reimprimirAutorizadas } from '@/lib/arquivos';
 import { AvisoErro } from '@/components/AvisoErro';
 import { MenuFiscal, MenuFiscalInacessivel } from '@/components/MenuFiscal';
+import { SoComPaf, usePafUf } from '@/lib/paf';
 import { useMenuTeclado, ITEM_MENU, NUMERO_MENU } from '@/components/menuTeclado';
 import { tecladoLigado, ligarTeclado, lerDoCaixa } from '@/components/TecladoVirtual';
 import { usePublicarCupom, abrirTelaCliente, fecharTelaCliente, telaClienteLembrada, useCanalCliente, pedirCpfAoCliente, cancelarCpfNoCliente } from '@/lib/telaCliente';
@@ -183,6 +184,8 @@ export default function POSPage({ usuario, onSair }: { usuario: UsuarioPdv; onSa
   const [syncStatus, setSyncStatus] = useState('');
   const [localProductsCount, setLocalProductsCount] = useState<number>(0);
   const [isMenuFiscalOpen, setIsMenuFiscalOpen] = useState(false);
+  /** UF do PAF-NFC-e da filial: null = não usa, e o Menu Fiscal não existe */
+  const pafUf = usePafUf();
   
   const [confirmDialog, setConfirmDialog] = useState<{isOpen: boolean, message: string, onConfirm: () => void, onCancel: () => void}>({ isOpen: false, message: '', onConfirm: () => {}, onCancel: () => {} });
   
@@ -415,7 +418,8 @@ export default function POSPage({ usuario, onSair }: { usuario: UsuarioPdv; onSa
       return;
     }
 
-    if (!payInter) {
+    // Filial sem PAF-NFC-e: o intermediador do pagamento é opcional (offline, sem saber a filial, continua pedido)
+    if (!payInter && pafUf !== null) {
       showErrorToast('Escolha o intermediador do pagamento.', { description: 'Cadastre em Intermediadores, no rodapé, se a lista estiver vazia.' });
       return;
     }
@@ -876,6 +880,7 @@ ${ate} (primeiro dia útil seguinte à emissão, Anexo 11, art. 104, § 1º).`);
       if (funcao === 'livre') return cart.length ? showErrorToast('Caixa Livre só com o cupom vazio.') : setIsStandby(true);
       if (funcao === 'mais') return setMaisAberto(true);
       if (funcao === 'categoria') return setCategoriaAberta(true);
+      if (pafUf === null) return showErrorToast('Esta filial não usa o PAF-NFC-e: não há Menu Fiscal.');
       return setIsMenuFiscalOpen(true);
     }
 
@@ -1445,7 +1450,7 @@ ${avisoPendentes(fila.length)}`);
           <h1 className="text-7xl md:text-[140px] font-black tracking-tighter mb-8">CAIXA LIVRE</h1>
           <p className="text-2xl md:text-3xl font-medium animate-pulse opacity-90">Pressione ENTER para iniciar nova venda</p>
           {/* Tela de espera do caixa: Menu Fiscal acessível (Requisito VI) */}
-          <button type="button" onClick={(e) => { e.stopPropagation(); setIsStandby(false); setIsMenuFiscalOpen(true); }} className="absolute bottom-6 px-5 py-2.5 rounded-lg border border-white/50 text-xs font-black tracking-widest hover:bg-white/10 cursor-pointer">MENU FISCAL</button>
+          {pafUf !== null && <button type="button" onClick={(e) => { e.stopPropagation(); setIsStandby(false); setIsMenuFiscalOpen(true); }} className="absolute bottom-6 px-5 py-2.5 rounded-lg border border-white/50 text-xs font-black tracking-widest hover:bg-white/10 cursor-pointer">MENU FISCAL</button>}
         </div>
       )}
 
@@ -2160,7 +2165,7 @@ ${avisoPendentes(fila.length)}`);
                  </>
                )}
              </div>
-             <MenuFiscal aberto={isMenuFiscalOpen} setAberto={setIsMenuFiscalOpen} />
+             {pafUf !== null && <MenuFiscal aberto={isMenuFiscalOpen} setAberto={setIsMenuFiscalOpen} />}
              {categoriaAberta && (
                <PesquisaCategoria
                  onFechar={() => {
@@ -2193,7 +2198,7 @@ ${avisoPendentes(fila.length)}`);
               <p className="text-xs text-stone-500 mt-1">
                 Bem-vindo ao PDV Cupom! Informe o valor do troco em caixa para iniciar o fluxo de vendas.
               </p>
-              <p className="text-[10px] font-black tracking-widest text-stone-400 mt-2">MENU FISCAL INACESSÍVEL NESTA TELA</p>
+              <SoComPaf><p className="text-[10px] font-black tracking-widest text-stone-400 mt-2">MENU FISCAL INACESSÍVEL NESTA TELA</p></SoComPaf>
             </div>
 
             <div className="p-5 space-y-6 overflow-y-auto max-h-[70vh]">
@@ -2369,7 +2374,7 @@ ${avisoPendentes(fila.length)}`);
             {/* Intermediador do pagamento e dados do cartão (Requisito XI) */}
             <div className="space-y-3 mb-5 text-xs">
               <div>
-                <label className="block text-xs font-semibold text-stone-500 mb-1">Intermediador do pagamento</label>
+                <label className="block text-xs font-semibold text-stone-500 mb-1">Intermediador do pagamento{pafUf === null && <span className="font-normal text-stone-400"> (opcional)</span>}</label>
                 <CampoIntermediador
                   className="w-full bg-blue-500/[0.03] disabled:bg-stone-50 px-3 py-2 text-sm font-medium text-stone-800"
                   lista={intermediadoresPagamento} valor={payInter} onChange={setPayInter} vazio="Código, nome ou CNPJ"

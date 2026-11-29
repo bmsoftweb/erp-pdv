@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { zipSync, strToU8 } from 'fflate';
 import { pool } from './db.js';
 import { empresaDa, grupoDa } from './auth.js';
+import { pafUf } from './acessoErp.js';
 import { emitenteDe, falha, mensagemDe, postar, rota, versaoPaf } from './notas.js';
 import { dataHoraSql } from '../lib/dataHora.js';
 import { digitos, PAF } from '../lib/fiscal.js';
@@ -442,6 +443,16 @@ async function xmlAssinado(emit: any, uid: number, nroArquivo: string, texto: st
 
 export function createMenuFiscalRouter() {
   const r = Router();
+
+  // Filial sem PAF-NFC-e (sys_empresas.paf_uf vazio): não há Menu Fiscal
+  r.use('/menu-fiscal', async (_req, res, next) => {
+    try {
+      if (!(await pafUf(empresaDa(res)))) return void res.status(403).json({ error: 'Esta filial não usa o PAF-NFC-e: não há Menu Fiscal.' });
+      next();
+    } catch (e) {
+      next(e);
+    }
+  });
 
   /** Identificação do PAF-NFC-e (Requisito VI, I); versão e data da última atualização da sys_paf, o nome do front-end */
   r.get('/menu-fiscal/identificacao', rota(async () => {

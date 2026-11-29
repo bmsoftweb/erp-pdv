@@ -7,6 +7,7 @@ import { DateField } from './DateField';
 import { INPUT_CLASS, LABEL_CLASS } from './campos';
 import { erroDe } from '@/lib/arquivos';
 import { PAF } from '@/lib/fiscal';
+import { SoComPaf } from '@/lib/paf';
 
 type Funcao = 'identificacao' | 'registros' | 'dav' | 're' | 'xml';
 
@@ -297,5 +298,7 @@ function ExportarXml({ onFechar }: { onFechar: () => void }) {
 
 /** Aviso exigido nas telas sem o Menu Fiscal (Requisito VI, § 1º) */
 export const MenuFiscalInacessivel = () => (
-  <span className="text-[10px] font-black text-stone-400 uppercase tracking-widest">MENU FISCAL INACESSÍVEL NESTA TELA</span>
+  <SoComPaf>
+    <span className="text-[10px] font-black text-stone-400 uppercase tracking-widest">MENU FISCAL INACESSÍVEL NESTA TELA</span>
+  </SoComPaf>
 );

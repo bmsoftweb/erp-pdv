@@ -9,6 +9,7 @@ import {
   type EstadoCliente,
 } from "@/lib/telaCliente";
 import { cpfValido } from "@/lib/fiscal";
+import { SoComPaf } from "@/lib/paf";
 
 const brl = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -62,9 +63,11 @@ export function TelaCliente() {
       }
     >
       {/* Tela do cliente não tem o Menu Fiscal (Requisito VI, § 1º): o aviso fica por cima de tudo, inclusive do CAIXA LIVRE */}
-      <p className="fixed bottom-1 inset-x-0 z-[300] flex justify-center pointer-events-none">
-        <span className="px-2 py-0.5 rounded bg-stone-900/60 text-[10px] font-black tracking-widest text-white">MENU FISCAL INACESSÍVEL NESTA TELA</span>
-      </p>
+      <SoComPaf>
+        <p className="fixed bottom-1 inset-x-0 z-[300] flex justify-center pointer-events-none">
+          <span className="px-2 py-0.5 rounded bg-stone-900/60 text-[10px] font-black tracking-widest text-white">MENU FISCAL INACESSÍVEL NESTA TELA</span>
+        </p>
+      </SoComPaf>
       <header className="bg-[#3c60a3] text-white px-8 py-4 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
           <ShoppingCart size={30} />

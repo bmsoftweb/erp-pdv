@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { Router, Request, Response } from 'express';
 import { pool } from './db.js';
 import { empresaDa, grupoDa } from './auth.js';
+import { pafUf } from './acessoErp.js';
 import type { SessionData } from './session.js';
 import { dataHoraSql } from '../lib/dataHora.js';
 import { baixarEstoque, estornarCancelados } from './estoque.js';
@@ -33,6 +34,11 @@ export function falha(mensagem: string, status = 400): never {
 export async function versaoPaf(): Promise<string> {
   const [[p]]: any = await pool.query('SELECT versao FROM sys_paf WHERE id = 1');
   return p?.versao || falha('Versão do PAF-NFC-e não cadastrada (sys_paf.versao).');
+}
+
+/** verProc das notas e versão do rodapé do DANFE: com o PAF, a versão dele (sys_paf); filial sem PAF, só o nome do app */
+async function versaoProcesso(empresa: number): Promise<string> {
+  return (await pafUf(empresa)) ? `${PAF.nome} ${await versaoPaf()}` : PAF.nome;
 }
 
 /** Handler async com erro virando JSON { error } (o Express 4 não captura promessa rejeitada) */
@@ -149,6 +155,8 @@ interface Venda {
  * `validar`: confere itens, cliente e cadastro sem exigir os pagamentos (o caixa pergunta antes de cobrar)
  */
 export async function montarDocumento(v: Venda, emit: any, grupo: number, empresa: number, validar = false) {
+  // Filial sem PAF-NFC-e (sys_empresas.paf_uf vazio): intermediador do pagamento opcional e nota sem a identificação do PAF
+  const paf = !!(await pafUf(empresa));
   if (!Array.isArray(v.itens) || !v.itens.length) falha('A venda não tem itens.');
   if (!Array.isArray(v.pagamentos) || (!validar && !v.pagamentos.length)) falha('Informe o pagamento.');
 
@@ -257,17 +265,17 @@ export async function montarDocumento(v: Venda, emit: any, grupo: number, empres
     if (!meio) falha(`Pagamento ${n + 1}: meio de pagamento ${pg.tPag} fora da tabela da NF-e.`);
     if (!(Number(pg.valor) > 0)) falha(`Pagamento ${n + 1}: valor inválido.`);
     const i = inter.get(Number(pg.intermediadorId));
-    if (!i) falha(`Pagamento ${n + 1} (${meio.nome}): informe o intermediador do pagamento (Requisito XI).`);
-    if (i.tipo !== 'P') falha(`Pagamento ${n + 1} (${meio.nome}): ${i.nome_fantasia} é intermediador da transação, não do pagamento (Requisito XI).`);
+    if (!i && paf) falha(`Pagamento ${n + 1} (${meio.nome}): informe o intermediador do pagamento (Requisito XI).`);
+    if (i && i.tipo !== 'P') falha(`Pagamento ${n + 1} (${meio.nome}): ${i.nome_fantasia} é intermediador da transação, não do pagamento (Requisito XI).`);
     const cnpjPag = digitos(pg.cnpjPagamento);
     const cnpjTef = Number(pg.integracao) === 1 ? digitos(pg.cnpjCredenciadora) : '';
-    const cnpjCartao = cnpjTef.length === 14 ? cnpjTef : digitos(i.cnpj);
+    const cnpjCartao = cnpjTef.length === 14 ? cnpjTef : digitos(i?.cnpj);
     if (cnpjPag && (!cnpjValido(cnpjPag) || !/^[A-Z]{2}$/i.test(pg.ufPagamento || ''))) falha(`Pagamento ${n + 1}: CNPJ transacional ou UF inválidos.`);
     return {
       forma: meio.codigo,
       valor: centavos(Number(pg.valor)),
       indPag: 0,
-      ...(meio.codigo === '99' && { descricao: i.nome_fantasia }),
+      ...(meio.codigo === '99' && { descricao: i?.nome_fantasia || meio.nome }),
       ...(cnpjPag && { cnpjPagamento: cnpjPag, ufPagamento: String(pg.ufPagamento).toUpperCase() }),
       ...(meio.cartao && {
         cartao: {
@@ -277,7 +285,7 @@ export async function montarDocumento(v: Venda, emit: any, grupo: number, empres
           ...(pg.autorizacao && { autorizacao: String(pg.autorizacao) }),
         },
       }),
-      intermediador: i,
+      intermediador: i as any,
     };
   });
   const pago = centavos(pagamentos.reduce((s, p) => s + p.valor, 0));
@@ -298,7 +306,7 @@ export async function montarDocumento(v: Venda, emit: any, grupo: number, empres
       finalidade: 1,
       consumidorFinal: nfce || indIEDest === 9 ? 1 : 0,
       presencial: transacao ? 9 : 1,
-      versaoProcesso: `${PAF.nome} ${await versaoPaf()}`,
+      versaoProcesso: await versaoProcesso(empresa),
       ...(transacao
         ? { intermediador: { cnpj: digitos(transacao.cnpj), identificador: transacao.identificacao } }
         : { indicadorIntermediador: 0 }),
@@ -324,7 +332,7 @@ export async function montarDocumento(v: Venda, emit: any, grupo: number, empres
     ...(!nfce && { transporte: { modalidadeFrete: 9 } }),
     pagamentos: pagamentos.map(({ intermediador, ...p }) => p),
     ...(troco > 0 && { troco }),
-    informacoesAdicionais: { obsFisco: [{ campo: 'PAF', texto: PAF.nome }] },
+    ...(paf && { informacoesAdicionais: { obsFisco: [{ campo: 'PAF', texto: PAF.nome }] } }),
   };
   return { documento, modelo, totalNota, pagamentos, itens, linhas, doc };
 }
@@ -370,6 +378,8 @@ export function createNotasRouter() {
         // Dinheiro gravado sem o troco: o A2 do Arquivo I soma o que ficou no caixa, igual ao total do J1/N1
         let troco = Math.max(0, Math.round((m.pagamentos.reduce((t, p) => t + Number(p.valor), 0) - m.totalNota) * 100));
         for (const p of m.pagamentos) {
+          // Sem intermediador (filial sem PAF): não entra no A2 nem no EConf, que são do PAF
+          if (!p.intermediador) continue;
           const desconta = p.forma === '01' ? Math.min(troco, Math.round(Number(p.valor) * 100)) : 0;
           troco -= desconta;
           await con.query(
@@ -414,7 +424,7 @@ export function createNotasRouter() {
     if (chave.length !== 44) falha('Chave inválida.');
     // 2ª via da contingência com a marca "VIA DO ESTABELECIMENTO" (Anexo 11, art. 104, § 6º)
     const via = req.body?.via === 'estabelecimento' ? '?via=estabelecimento' : '';
-    const resp = await postar(emit.id, uid, `/api/danfe${via}`, { chave, rodape: { operador: s.userName, caixa: s.caixaNumero, versao: `${PAF.nome} ${await versaoPaf()}` } });
+    const resp = await postar(emit.id, uid, `/api/danfe${via}`, { chave, rodape: { operador: s.userName, caixa: s.caixaNumero, versao: await versaoProcesso(empresa) } });
     if (!resp.ok) falha(mensagemDe(await resp.json().catch(() => ({})), resp.status));
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="DANFE-${chave}.pdf"`);

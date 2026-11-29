@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
+import { SoComPaf } from '@/lib/paf';
 
 /** Campos que o Enter percorre (na ordem da tela) */
 const CAMPOS = 'input:not([type=hidden]):not(:disabled), select:not(:disabled), textarea:not(:disabled)';
@@ -112,7 +113,9 @@ export function Janela({ titulo, onFechar, children, largura = 'max-w-lg', rodap
 
 /** Aviso no pé dos diálogos que cobrem a tela do caixa (Requisito VI, § 1º, do PAF-NFC-e) */
 export const AvisoMenuFiscal = () => (
-  <p className="absolute bottom-3 inset-x-0 text-center text-[10px] font-black tracking-widest text-white/70 pointer-events-none">MENU FISCAL INACESSÍVEL NESTA TELA</p>
+  <SoComPaf>
+    <p className="absolute bottom-3 inset-x-0 text-center text-[10px] font-black tracking-widest text-white/70 pointer-events-none">MENU FISCAL INACESSÍVEL NESTA TELA</p>
+  </SoComPaf>
 );
 
 export const BOTAO ='flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';

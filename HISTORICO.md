@@ -2,6 +2,10 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.11 — 2026-11-29
+
+- PAF por filial (`sys_empresas.paf_uf`, script `extras/2026-11-29_sys_empresas_paf_uf.sql`): filial sem PAF não mostra Menu Fiscal, avisos "MENU FISCAL INACESSÍVEL" nem o botão do caixa livre (rotas do Menu Fiscal recusam), e a nota sai sem a versão e o obsFisco do PAF; intermediador do pagamento opcional.
+
 ## 0.1.10 — 2026-11-24
 
 - E-mail da nota: sai pelo erp-nfe com a conta de e-mail da empresa gravada no BM-Master.

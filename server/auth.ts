@@ -1,6 +1,6 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { getIronSession } from 'iron-session';
-import { abrirSessao, autenticar, ErroAcesso } from './acessoErp.js';
+import { abrirSessao, autenticar, ErroAcesso, pafUf } from './acessoErp.js';
 import { conferirCaixa, SEM_REGISTRO } from './caixas.js';
 import { sessionOptions, SessionData } from './session.js';
 
@@ -86,7 +86,8 @@ export function createAuthRouter() {
     try {
       const session = await getIronSession<SessionData>(req, res, sessionOptions);
       if (!session.isLoggedIn || session.caixaId == null) return res.status(401).json({ isLoggedIn: false });
-      return res.json(session);
+      // pafUf: as telas escondem o que é só do PAF (Menu Fiscal e avisos) na filial que não usa
+      return res.json({ ...session, pafUf: await pafUf(Number(session.empresaId)) });
     } catch (error: any) {
       return res.status(500).json({ error: error.message });
     }

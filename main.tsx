@@ -7,6 +7,7 @@ import { fecharNoMaster } from '@/lib/origemMaster';
 import POSPage, { UsuarioPdv } from './app/page';
 import LoginPage from './app/login';
 import { Dica } from './components/Dica';
+import { esquecerPaf } from './lib/paf';
 import { TecladoVirtual } from './components/TecladoVirtual';
 import { TelaCliente } from './components/TelaCliente';
 import { ehTelaCliente } from './lib/telaCliente';
@@ -42,6 +43,7 @@ function Portao() {
   const [expirou, setExpirou] = useState(false);
 
   const carregar = async () => {
+    esquecerPaf(); // login em outra filial: o Menu Fiscal e os avisos releem a filial
     try {
       const r = await fetch('/api/user');
       if (r.status === 401) return setUsuario(null);

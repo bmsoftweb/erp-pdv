@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { User, Lock, ArrowRight, Eye, EyeOff, ShoppingCart, Monitor, KeyRound, Keyboard } from 'lucide-react';
 import { AvisoErro } from '@/components/AvisoErro';
+import { SoComPaf } from '@/lib/paf';
 import { Toggle } from '@/components/Toggle';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { avancarComEnter } from '@/components/Janela';
@@ -309,7 +310,7 @@ export default function LoginPage({ onEntrou }: { onEntrou: () => void }) {
 
           <div className="flex items-center justify-between mt-8 pt-4 border-t border-stone-200 text-[10px] font-bold uppercase tracking-wider text-stone-400">
             <span>BM-PDV by BMsoft Sistemas</span>
-            <span>MENU FISCAL INACESSÍVEL NESTA TELA</span>
+            <SoComPaf><span>MENU FISCAL INACESSÍVEL NESTA TELA</span></SoComPaf>
             <span className="normal-case">© {new Date().getFullYear()}</span>
           </div>
           <button
