@@ -202,11 +202,14 @@ export async function arquivoI(emit: any, empresa: number, grupo: number, f: { i
 
   // ----- E2: estoque na abertura do dia (antes do primeiro DF-e da data) -----
   const hoje = dataHoraSql().slice(0, 10);
+  // Dia da posição: o último do período pedido; sem data final (ou com ela no futuro), hoje
+  const dia = f.fim && f.fim < hoje ? f.fim : hoje;
   const [[abertura]]: any = await pool.query(
-    `SELECT DATE_FORMAT(MIN(data_emissao), '%Y-%m-%d %H:%i:%s') AS inicio FROM nfe_documentos WHERE empresa_id = ? AND ambiente = ? AND chave IS NOT NULL AND ${EMITIDA} AND data_emissao >= ?`,
-    [emit.id, ambiente, hoje],
+    `SELECT DATE_FORMAT(MIN(data_emissao), '%Y-%m-%d %H:%i:%s') AS inicio FROM nfe_documentos WHERE empresa_id = ? AND ambiente = ? AND chave IS NOT NULL AND ${EMITIDA} AND data_emissao >= ? AND data_emissao < DATE_ADD(?, INTERVAL 1 DAY)`,
+    [emit.id, ambiente, dia, dia],
   );
-  const corte = abertura?.inicio || dataHoraSql();
+  // Dia sem DF-e: a posição é a do fim dele (hoje, a de agora)
+  const corte = abertura?.inicio || (dia < hoje ? `${dia} 23:59:59` : dataHoraSql());
   const termos = (f.produtos ?? []).map((t) => String(t).trim()).filter(Boolean);
   if (f.estoque === 'parcial' && !termos.length) falha('Informe ao menos um código ou descrição para o ESTOQUE PARCIAL.');
   // Só as mercadorias informadas (Requisito VI, II, b, 2): número = o código do arquivo (EAN ou id) ou parte da descrição; texto = parte da descrição
@@ -232,7 +235,7 @@ export async function arquivoI(emit: any, empresa: number, grupo: number, f: { i
   e2.sort((a: any, b: any) => ascendente(codigoMercadoria(a), codigoMercadoria(b)));
   for (const p of e2) {
     const q = Number(p.estoque) || 0;
-    linhas.push('E2' + X(codigoMercadoria(p), 14) + X(p.nome, 100) + X(p.unidade || 'UN', 6) + (q < 0 ? '-' : '+') + V(q, 12, 3) + D(hoje) + D(corte));
+    linhas.push('E2' + X(codigoMercadoria(p), 14) + X(p.nome, 100) + X(p.unidade || 'UN', 6) + (q < 0 ? '-' : '+') + V(q, 12, 3) + D(hoje) + D(dia));
   }
   dados += e2.length;
 
@@ -288,7 +291,7 @@ const H = (sql: unknown) => digitos(String(sql ?? '').slice(11, 19)).padEnd(6, '
 const NUM = (n: unknown) => X(String(n).padStart(10, '0'), 13);
 /** Casas decimais usadas no Arquivo III (campos 19/20 do D5 e 10/11 do D6) */
 const CASAS_QTD = 4;
-const CASAS_UNIT = 2;
+const CASAS_UNIT = 4;
 /** Alíquota do IBS da UF no período de teste: só no CST 000 (tributação integral); os demais saem zerados, como nas notas (decisão de 23/11/2026) */
 const IBS_UF = 0.1;
 const ibsUf = (g: any) => (String(g.cst_ibscbs ?? '') === '000' ? IBS_UF : 0);
@@ -527,7 +530,13 @@ export function createMenuFiscalRouter() {
         )
       : [[]];
     for (const e of eventos) if (e.xml_retorno) arquivos[`${e.chave}-${e.tipo_evento}-${e.sequencia}-proc-evento.xml`] = strToU8(e.xml_retorno);
-    if (!Object.keys(arquivos).length) falha(`Nenhum DF-e (${rotulo.replace('_', ' ou ').replace('NFCe', 'NFC-e').replace('NFe', 'NF-e')}) no período.`, 404);
+    // Sem DF-e no período: arquivo assinado "SEM INFORMACOES" (Requisito VI, § 8º)
+    if (!Object.keys(arquivos).length) {
+      const { xml, nome } = await xmlAssinado(emit, Number(s.userId), '0', null);
+      res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="XML_${rotulo}_${emit.cnpj}_${nome}.xml"`);
+      return void res.send(xml);
+    }
     res.setHeader('Content-Type', 'application/zip');
     res.setHeader('Content-Disposition', `attachment; filename="XML_${rotulo}_${emit.cnpj}.zip"`);
     res.send(Buffer.from(zipSync(arquivos)));

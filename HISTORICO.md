@@ -2,6 +2,12 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.12 — 2026-11-29
+
+- Menu Fiscal, Arquivo III: valor unitário do DAV (D5/D6) com 4 casas, como no cadastro do preço.
+- Menu Fiscal, Arquivo I: o estoque (E2) é o da abertura do último dia do período pedido (sem data final, hoje); dia sem nota usa a posição do fim do dia.
+- Menu Fiscal, exportação de XML: período sem DF-e gera o arquivo assinado "SEM INFORMACOES" (Requisito VI, § 8º) em vez de erro.
+
 ## 0.1.11 — 2026-11-29
 
 - PAF por filial (`sys_empresas.paf_uf`, script `extras/2026-11-29_sys_empresas_paf_uf.sql`): filial sem PAF não mostra Menu Fiscal, avisos "MENU FISCAL INACESSÍVEL" nem o botão do caixa livre (rotas do Menu Fiscal recusam), e a nota sai sem a versão e o obsFisco do PAF; intermediador do pagamento opcional.

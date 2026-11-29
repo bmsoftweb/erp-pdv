@@ -72,6 +72,8 @@ const emit = { id: 1, cnpj: '08511951000137', inscricao_estadual: '255.123.456',
 const texto = (await arquivoI(emit, 1, 0, { estoque: 'total' }))!;
 assert.ok(texto.endsWith('\r\n'));
 const linhas = texto.split('\r\n').slice(0, -1);
+// E2 de dia passado: a data do estoque (campo 08) é o último dia do período pedido
+assert.ok((await arquivoI(emit, 1, 0, { fim: '2026-11-20', estoque: 'total' }))!.split('\r\n').find((l: string) => l.startsWith('E2'))!.endsWith('20261120'));
 const TAMANHO: Record<string, number> = { U1: 94, U2: 94, U3: 62, A2: 35, P2: 176, E2: 151, J1: 92, J2: 100, N1: 96, N2: 103 };
 // J1/N1 com todas as notas (a de contingência também), J2/N2 só as de contingência (6.7.1 a 6.10.1)
 assert.deepEqual(linhas.map((l) => l.slice(0, 2)), ['U1', 'U2', 'U3', 'A2', 'A2', 'A2', 'P2', 'P2', 'E2', 'J1', 'J1', 'J1', 'J1', 'J1', 'J2', 'N1', 'N1', 'N2']);
@@ -100,7 +102,6 @@ assert.equal(p2st.slice(139, 145), '600000'); // CST 60: alíquota zerada
 assert.equal(p2st.slice(154, 158), '0000'); // CST IBS/CBS 200: sem IBS UF
 assert.equal(p2.slice(162, 176), '00000000001234'); // 12,34
 assert.equal(e2.slice(122, 135), '-000000002500'); // −2,500
-assert.equal(e2.slice(143, 151), '20261120'); // posição na abertura do dia
 assert.equal(j1.slice(81, 92), '52998224725');
 assert.equal(j2.slice(10, 18), '01/01/99'); // ainda sem autorização
 assert.equal(n1.charAt(24), '1'); // tpEmis
@@ -116,6 +117,8 @@ semCst = false;
 const tamanhos = (t: string) => t.split('\r\n').slice(0, -1).map((l) => `${l.slice(0, 2)}:${l.length}`);
 const t3 = (await arquivoIII(emit, 1, { situacao: 'todos' }))!;
 assert.deepEqual(tamanhos(t3), ['D1:94', 'D2:94', 'D3:62', 'D4:170', 'D5:225', 'D5:225', 'D6:177']);
+// Unitário com 4 casas (o preço do DAV é DECIMAL(15,4)): D6 termina em unidade + valor + casas da quantidade e do unitário + tipo
+assert.ok(t3.split('\r\n').find((l: string) => l.startsWith('D6'))!.endsWith('PCT' + '00000000123400' + '44' + 'A'));
 const d4 = t3.split('\r\n')[3];
 assert.equal(d4.slice(2, 15), '0000000007   '); // número do DAV: 10 dígitos + 3 brancos
 assert.equal(d4.slice(23, 53).trim(), 'PRE-VENDA');
