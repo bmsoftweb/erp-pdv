@@ -35,6 +35,28 @@ export function imprimirNoFrame(conteudo: { src: string } | { html: string }): P
   });
 }
 
+/** BMsoft Impressão: agente instalado no caixa (agente/, baixado pelo menu Mais) que imprime sem a janela do navegador */
+export const AGENTE_IMPRESSAO = '/agente/BMImpressao.exe';
+
+/**
+ * Manda ao agente (PDF do DANFE ou texto do comprovante). false = sem agente, site não liberado nele, impressora
+ * com erro ou DANFE em folha A4: quem chamou imprime pelo navegador.
+ */
+export async function peloAgente(corpo: Blob, tipo: 'application/pdf' | 'text/plain; charset=utf-8'): Promise<boolean> {
+  try {
+    const r = await fetch('http://127.0.0.1:17890/imprimir', { method: 'POST', headers: { 'Content-Type': tipo }, body: corpo });
+    if (!r.ok && r.status !== 415) console.warn('BMsoft Impressão:', await erroDe(r));
+    return r.ok;
+  } catch {
+    return false; // agente não instalado ou fechado
+  }
+}
+
+/** Gaveta de dinheiro pelo agente (só abre se estiver ligada nele); sem agente, nada acontece */
+export function abrirGaveta() {
+  fetch('http://127.0.0.1:17890/gaveta', { method: 'POST' }).catch(() => {});
+}
+
 /** DANFE (NFC-e ou NF-e) gerado pelo erp-nfe, direto para a impressora */
 export async function imprimirDanfe(chave: string, via?: 'estabelecimento') {
   const r = await fetch('/api/nfce/danfe', {
@@ -43,7 +65,9 @@ export async function imprimirDanfe(chave: string, via?: 'estabelecimento') {
     body: JSON.stringify({ chave, ...(via && { via }) }),
   });
   if (!r.ok) throw new Error(await erroDe(r));
-  const url = URL.createObjectURL(await r.blob());
+  const pdf = await r.blob();
+  if (await peloAgente(pdf, 'application/pdf')) return;
+  const url = URL.createObjectURL(pdf);
   await imprimirNoFrame({ src: url });
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

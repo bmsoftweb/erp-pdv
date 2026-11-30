@@ -3,7 +3,7 @@ import { ShoppingCart, Search, Plus, Trash2, Printer, CheckCircle, RefreshCw, Da
 import { toast } from 'sonner';
 import { dataHoraSql, dataSql, prazoContingencia } from '@/lib/dataHora';
 import { MEIOS_PAGAMENTO, nomeMeioPagamento, totalDoItem, modeloDoDocumento, digitos, cpfValido, cnpjValido } from '@/lib/fiscal';
-import { imprimirDanfe, erroDe, emContingencia, reimprimirAutorizadas } from '@/lib/arquivos';
+import { imprimirDanfe, erroDe, emContingencia, reimprimirAutorizadas, AGENTE_IMPRESSAO, abrirGaveta } from '@/lib/arquivos';
 import { AvisoErro } from '@/components/AvisoErro';
 import { MenuFiscal, MenuFiscalInacessivel } from '@/components/MenuFiscal';
 import { SoComPaf, usePafUf } from '@/lib/paf';
@@ -1231,6 +1231,8 @@ ${ate} (primeiro dia útil seguinte à emissão, Anexo 11, art. 104, § 1º).`);
         setAlerta(`${d.aviso}
 ${avisoPendentes(fila.length)}`);
       } else if (d.aviso) toast.warning(d.aviso);
+      // Dinheiro no pagamento: abre a gaveta (agente de impressão), antes do DANFE para o troco não esperar a impressão
+      if (payments.some((p) => p.tPag === '01')) abrirGaveta();
       // Contingência: 2ª via com "VIA DO ESTABELECIMENTO", guardada pela loja (Anexo 11, art. 104, § 6º)
       if (imprimir && d.chave) imprimirDanfe(d.chave)
         .then(() => (emContingencia(d.chave, d.situacao) ? imprimirDanfe(d.chave, 'estabelecimento') : undefined))
@@ -1238,7 +1240,7 @@ ${avisoPendentes(fila.length)}`);
       if (temTef && sitef && tefDocRef.current) {
         await finalizar(sitef, tefDocRef.current, true).catch((e) =>
           showErrorToast('A nota saiu, mas o TEF não foi confirmado.', { description: `${e.message} Confira a transação no SiTEF: sem confirmação ela é desfeita.`, duration: Infinity }));
-        imprimirComprovantes(payments.flatMap((p) => p.comprovantes || []));
+        void imprimirComprovantes(payments.flatMap((p) => p.comprovantes || []));
       }
       novaVenda();
       eanInputRef.current?.focus();
@@ -2137,6 +2139,13 @@ ${avisoPendentes(fila.length)}`);
                            .then(() => toast.success('Porta da balança guardada neste computador.'))
                            .catch((e) => e?.name !== 'NotFoundError' && showErrorToast(e instanceof Error ? e.message : String(e))), !balancaDoCaixa()],
                        [Keyboard, tecladoLigado() ? 'Desligar o teclado virtual' : 'Ligar o teclado virtual', 'Para telas touch sem teclado', () => ligarTeclado(!tecladoLigado()), false],
+                       [Printer, 'Baixar o agente de impressão', 'Imprime direto, sem a janela do navegador', () => {
+                         const a = document.createElement('a');
+                         a.href = AGENTE_IMPRESSAO;
+                         a.download = 'BMImpressao.exe';
+                         a.click();
+                         toast.info('Abra o BMImpressao.exe baixado neste computador.', { description: 'Ele se instala sozinho, fica perto do relógio e abre com o Windows. Na primeira impressão, libere o PDV na pergunta que aparece.', duration: 15000 });
+                       }, false],
                      ] as const).map(([Icone, nome, desc, acao, bloqueado], n) => (
                        <button
                          key={nome}

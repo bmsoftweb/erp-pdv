@@ -1,5 +1,5 @@
 import { dataHoraSql } from './dataHora';
-import { imprimirNoFrame } from './arquivos';
+import { imprimirNoFrame, peloAgente } from './arquivos';
 
 /**
  * Cliente do Agente CliSiTef (Software Express/Fiserv): serviço instalado no computador do caixa, ligado ao PinPad,
@@ -115,8 +115,14 @@ export const iniciar = (cfg: ConfigSitef, doc: DocumentoTef, funcao: number, val
 export const continuar = (sessionId: string, data: string, continua: 0 | 1 | -1) => chamar('continueTransaction', { sessionId, data, continue: continua });
 
 /** Imprime as vias do comprovante TEF (texto pronto da CliSiTef), uma por página */
-export function imprimirComprovantes(vias: string[]) {
+export async function imprimirComprovantes(vias: string[]) {
   if (!vias.length) return;
+  // Pelo agente de impressão, uma via por vez; sem ele (já na primeira), todas pelo navegador
+  const texto = (v: string) => peloAgente(new Blob([v]), 'text/plain; charset=utf-8');
+  if (await texto(vias[0])) {
+    for (const v of vias.slice(1)) await texto(v);
+    return;
+  }
   const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   imprimirNoFrame({ html: `<style>@page{margin:4mm}pre{font:12px monospace;margin:0}pre+pre{break-before:page}</style>${vias.map((v) => `<pre>${esc(v)}</pre>`).join('')}` });
 }

@@ -15,7 +15,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
-      workbox: { navigateFallbackDenylist: [/^\/api\//], globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'] },
+      workbox: { navigateFallbackDenylist: [/^\/api\//, /^\/agente\//], globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'] },
       manifest: {
         name: 'PDV Cupom Fiscal',
         short_name: 'Cupom PWA',

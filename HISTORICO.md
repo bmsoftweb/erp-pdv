@@ -2,6 +2,11 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.16 — 2026-11-30
+
+- Agente de impressão BMsoft Impressão (`agente/`, compilado com `agente/compilar.cmd` em `public/agente/BMImpressao.exe`, baixado em Mais → "Baixar o agente de impressão"): fica perto do relógio, abre com o Windows e imprime o DANFE e os comprovantes TEF direto, sem a janela do navegador e sem o espaço em branco do driver. Cada site é liberado uma vez no próprio agente; sem ele, o PDV imprime pelo navegador como antes.
+- Modo ESC/POS no agente: DANFE como imagem na largura da bobina (80 ou 58 mm), comprovante em texto com acentos, corte do papel, impressora de rede por IP (porta 9100) e gaveta de dinheiro, aberta pelo PDV na venda com dinheiro (desligada por padrão no agente).
+
 ## 0.1.15 — 2026-11-30
 
 - Foco no EAN ao abrir o caixa: a tela do cliente, que abre junto, devolve o foco do Windows para a janela do operador (o leitor de código de barras digita no EAN, não na tela do cliente).
