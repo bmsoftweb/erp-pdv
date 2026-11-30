@@ -26,6 +26,8 @@ import { db, LocalProduct, substituirProdutos, buscarProdutos, porKg } from '@/l
 import { precoNaVenda } from '@/lib/clube';
 import { balancaDoCaixa, atualizarBalanca, lerPeso, escolherPorta } from '@/lib/balanca';
 
+declare const __VERSAO_APP__: string; // vite.config.mts (package.json)
+
 interface Product {
   id: number;
   nome: string;
@@ -1469,7 +1471,7 @@ ${avisoPendentes(fila.length)}`);
                   {usuario.empresaNome || 'Sua Empresa Aqui'}
                 </h1>
                 <p className="text-[11px] text-stone-500 truncate hidden sm:flex items-center gap-2">
-                  PDV Cupom · BMsoft Sistemas
+                  PDV Cupom · BMsoft Sistemas{__VERSAO_APP__ && ` · v${__VERSAO_APP__}`}
                   <span className={`inline-flex items-center gap-1 font-semibold ${online ? 'text-emerald-600' : 'text-rose-600'}`}>
                     <span className={`w-1.5 h-1.5 rounded-full ${online ? 'bg-emerald-500' : 'bg-rose-500 animate-pulse'}`} />
                     {online ? 'Online' : 'Sem internet: a venda não fecha'}

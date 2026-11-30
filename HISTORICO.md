@@ -2,6 +2,10 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.18 — 2026-11-30
+
+- Versão do PDV no cabeçalho da tela do cupom ("PDV Cupom · BMsoft Sistemas · v0.1.18"), lida do `package.json` no build: o operador confere se o caixa já está com a versão nova (o PWA só troca de versão ao ser aberto de novo).
+
 ## 0.1.17 — 2026-11-30
 
 - DANFE da NFC-e em ESC/POS nativo: com o agente no modo ESC/POS, o PDV pede ao erp-nfe (0.1.26) os comandos prontos e o cupom sai com as letras da própria impressora (fonte B no texto, fonte A em negrito nos destaques) e o QR-Code gerado por ela, bem mais rápido que a imagem. Em qualquer falha (agente antigo, erp-nfe sem o ESC/POS, NF-e em folha), imprime pelo PDF como antes.

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
@@ -41,7 +42,11 @@ export default defineConfig({
     }),
   ],
   // Data da última atualização do PAF (Menu Fiscal › Identificação do PAF-NFC-e)
-  define: { __BUILD_DATA__: JSON.stringify(new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })) },
+  // Versão do PDV no cabeçalho do cupom: o operador confere se o caixa já está com a versão nova
+  define: {
+    __BUILD_DATA__: JSON.stringify(new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })),
+    __VERSAO_APP__: JSON.stringify(JSON.parse(readFileSync(path.join(raiz, 'package.json'), 'utf8')).version),
+  },
   resolve: { alias: { '@': raiz } },
   build: { outDir: 'dist' },
 });
