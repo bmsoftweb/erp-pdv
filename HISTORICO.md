@@ -2,6 +2,11 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.13 — 2026-11-30
+
+- Teclado virtual: botão X no canto para fechar sem ir ao menu "Mais"; o link do login acompanha.
+- Tela do cliente: sem a permissão de gerenciamento de janelas (ou com um monitor só), abre do tamanho da tela inteira em vez de 1024×768.
+
 ## 0.1.12 — 2026-11-29
 
 - Menu Fiscal, Arquivo III: valor unitário do DAV (D5/D6) com 4 casas, como no cadastro do preço.

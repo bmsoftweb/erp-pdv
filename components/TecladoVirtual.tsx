@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, CornerDownLeft, Delete, Keyboard, ChevronDown } from 'lucide-react';
+import { ArrowDown, ArrowUp, CornerDownLeft, Delete, Keyboard, ChevronDown, X } from 'lucide-react';
 
 /**
  * Teclado virtual para telas touch sem teclado físico. Montado uma vez na raiz (como a Dica).
@@ -14,7 +14,9 @@ import { ArrowDown, ArrowUp, CornerDownLeft, Delete, Keyboard, ChevronDown } fro
 const CHAVE_SESSAO = 'pdv_teclado_virtual';
 /** Do cadastro do caixa (pdv_caixas.teclado_virtual), guardada para abrir certo mesmo sem conexão */
 const CHAVE_CAIXA = 'pdv_teclado_caixa';
-const EVENTO = 'pdv:teclado-virtual';
+/** Disparado quando liga/desliga (menu, X do teclado, cadastro do caixa) */
+export const EVENTO_TECLADO = 'pdv:teclado-virtual';
+const EVENTO = EVENTO_TECLADO;
 
 const ler = (armazenamento: () => Storage, chave: string) => {
   try {
@@ -263,6 +265,8 @@ export function TecladoVirtual() {
         </div>
         {/* Só o numérico (sem a linha de letras): o Recolher vira uma coluna ao lado */}
         {soNumeros && recolher('!h-auto flex-col w-20 shrink-0')}
+        {/* Desliga como o menu "Mais" (vale até fechar o navegador) */}
+        {tecla(<X size={20} />, () => ligarTeclado(false), `${TECLA_FUNCAO} w-11 shrink-0 text-stone-500 active:!bg-red-100 active:!border-red-400 active:text-red-700`, 'Fechar o teclado virtual')}
       </div>
     </div>
   );

@@ -100,7 +100,9 @@ export function telaClienteLembrada() {
  * No Chrome/Edge, com a permissão de "gerenciamento de janelas", abre direto no outro monitor.
  */
 export async function abrirTelaCliente() {
-  let posicao = 'width=1024,height=768';
+  // Sem o outro monitor (ou sem a permissão): ocupa a tela toda deste, e o operador leva com Win+Shift+→
+  const s = screen as any;
+  let posicao = `left=${s.availLeft ?? 0},top=${s.availTop ?? 0},width=${s.availWidth},height=${s.availHeight}`;
   try {
     const w = window as any;
     if (w.getScreenDetails) {
@@ -109,7 +111,7 @@ export async function abrirTelaCliente() {
       if (outra) posicao = `left=${outra.availLeft},top=${outra.availTop},width=${outra.availWidth},height=${outra.availHeight}`;
     }
   } catch {
-    /* sem permissão: abre ao lado, e o operador arrasta para o outro monitor */
+    /* sem permissão: abre neste monitor, e o operador leva para o outro */
   }
   const janela = window.open('/?tela=cliente', JANELA, `popup,${posicao}`);
   aberta = janela;

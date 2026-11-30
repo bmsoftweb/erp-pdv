@@ -5,7 +5,7 @@ import { SoComPaf } from '@/lib/paf';
 import { Toggle } from '@/components/Toggle';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { avancarComEnter } from '@/components/Janela';
-import { tecladoLigado, ligarTeclado } from '@/components/TecladoVirtual';
+import { tecladoLigado, ligarTeclado, EVENTO_TECLADO } from '@/components/TecladoVirtual';
 import { lerLembrete, salvarLembrete, limparLembrete } from '@/lib/lembrete';
 
 const LABEL = 'block text-[10px] font-bold uppercase tracking-widest ml-1 mb-1.5 text-stone-400';
@@ -24,6 +24,12 @@ export default function LoginPage({ onEntrou }: { onEntrou: () => void }) {
   // Um lembrete salvo pré-preenche usuário e senha e já deixa a opção marcada
   const [lembrete] = useState(() => lerLembrete());
   const [teclado, setTeclado] = useState(tecladoLigado);
+  // Acompanha o X do próprio teclado e o cadastro do caixa, não só este botão
+  useEffect(() => {
+    const mudou = () => setTeclado(tecladoLigado());
+    window.addEventListener(EVENTO_TECLADO, mudou);
+    return () => window.removeEventListener(EVENTO_TECLADO, mudou);
+  }, []);
   const [login, setLogin] = useState(() => lembrete?.login ?? '');
   const [password, setPassword] = useState(() => lembrete?.senha ?? '');
   const [lembrar, setLembrar] = useState(() => Boolean(lembrete));
@@ -315,7 +321,7 @@ export default function LoginPage({ onEntrou }: { onEntrou: () => void }) {
           </div>
           <button
             type="button"
-            onClick={() => { ligarTeclado(!teclado); setTeclado(!teclado); }}
+            onClick={() => ligarTeclado(!teclado)}
             className="mt-3 mx-auto flex items-center gap-1.5 text-xs font-semibold text-stone-500 hover:text-blue-600 cursor-pointer"
           >
             <Keyboard className="w-4 h-4" /> {teclado ? 'Desligar o teclado virtual' : 'Ligar o teclado virtual (tela touch)'}
