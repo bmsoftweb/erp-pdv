@@ -41,6 +41,7 @@ export function TelaCliente() {
   useEffect(() => {
     document.title = "PDV - Tela do cliente";
     pedirEstado(); // o caixa já aberto manda o cupom atual
+    window.opener?.focus(); // o foco fica com o operador (o EAN), não com esta tela
     const mudou = () => setTelaCheia(!!document.fullscreenElement);
     document.addEventListener("fullscreenchange", mudou);
     return () => document.removeEventListener("fullscreenchange", mudou);

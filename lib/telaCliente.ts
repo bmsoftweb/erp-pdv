@@ -114,6 +114,8 @@ export async function abrirTelaCliente() {
     /* sem permissão: abre neste monitor, e o operador leva para o outro */
   }
   const janela = window.open('/?tela=cliente', JANELA, `popup,${posicao}`);
+  // A janela nova fica com o foco do Windows: o PDV pega de volta (o leitor de código de barras digita no EAN)
+  window.focus();
   aberta = janela;
   try {
     localStorage.setItem(LEMBRAR, janela ? '1' : '0');

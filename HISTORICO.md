@@ -2,6 +2,10 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.15 — 2026-11-30
+
+- Foco no EAN ao abrir o caixa: a tela do cliente, que abre junto, devolve o foco do Windows para a janela do operador (o leitor de código de barras digita no EAN, não na tela do cliente).
+
 ## 0.1.14 — 2026-11-30
 
 - Impressão direta: o DANFE (emissão, reimpressão e 2ª via de contingência) vai para a impressão sem abrir aba; com o Chrome/PWA do caixa aberto com `--kiosk-printing`, sai direto na impressora padrão do Windows.
