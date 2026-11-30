@@ -1,4 +1,5 @@
 import { dataHoraSql } from './dataHora';
+import { imprimirNoFrame } from './arquivos';
 
 /**
  * Cliente do Agente CliSiTef (Software Express/Fiserv): serviço instalado no computador do caixa, ligado ao PinPad,
@@ -117,14 +118,7 @@ export const continuar = (sessionId: string, data: string, continua: 0 | 1 | -1)
 export function imprimirComprovantes(vias: string[]) {
   if (!vias.length) return;
   const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  const f = document.createElement('iframe');
-  f.style.cssText = 'position:fixed;width:0;height:0;border:0';
-  f.srcdoc = `<style>@page{margin:4mm}pre{font:12px monospace;margin:0}pre+pre{break-before:page}</style>${vias.map((v) => `<pre>${esc(v)}</pre>`).join('')}`;
-  f.onload = () => {
-    f.contentWindow?.print();
-    setTimeout(() => f.remove(), 60_000);
-  };
-  document.body.appendChild(f);
+  imprimirNoFrame({ html: `<style>@page{margin:4mm}pre{font:12px monospace;margin:0}pre+pre{break-before:page}</style>${vias.map((v) => `<pre>${esc(v)}</pre>`).join('')}` });
 }
 
 /** Confirma (NFC-e emitida) ou desfaz (cupom cancelado) todas as transações do documento */

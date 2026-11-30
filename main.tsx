@@ -10,7 +10,9 @@ import { Dica } from './components/Dica';
 import { esquecerPaf } from './lib/paf';
 import { TecladoVirtual } from './components/TecladoVirtual';
 import { TelaCliente } from './components/TelaCliente';
-import { ehTelaCliente } from './lib/telaCliente';
+import { ehTelaCliente, voltarAoMonitorPrincipal } from './lib/telaCliente';
+
+if (!ehTelaCliente()) voltarAoMonitorPrincipal();
 
 const ULTIMO_USUARIO = 'pdv_ultimo_usuario';
 

@@ -1205,8 +1205,6 @@ ${ate} (primeiro dia útil seguinte à emissão, Anexo 11, art. 104, § 1º).`);
       return;
     }
     if (!idVendaRef.current) idVendaRef.current = gerarIdApp();
-    // Aba do DANFE aberta ainda no gesto do caixa (depois da emissão o navegador bloquearia)
-    const janela = imprimir ? window.open('', '_blank') : null;
     setEmitindo(true);
     let chegou = false;
     try {
@@ -1234,10 +1232,9 @@ ${ate} (primeiro dia útil seguinte à emissão, Anexo 11, art. 104, § 1º).`);
 ${avisoPendentes(fila.length)}`);
       } else if (d.aviso) toast.warning(d.aviso);
       // Contingência: 2ª via com "VIA DO ESTABELECIMENTO", guardada pela loja (Anexo 11, art. 104, § 6º)
-      if (janela && d.chave) imprimirDanfe(d.chave, janela)
-        .then(() => (emContingencia(d.chave, d.situacao) ? imprimirDanfe(d.chave, null, 'estabelecimento') : undefined))
-        .catch((e) => showErrorToast('Não foi possível abrir o DANFE.', { description: e.message }));
-      else janela?.close();
+      if (imprimir && d.chave) imprimirDanfe(d.chave)
+        .then(() => (emContingencia(d.chave, d.situacao) ? imprimirDanfe(d.chave, 'estabelecimento') : undefined))
+        .catch((e) => showErrorToast('Não foi possível imprimir o DANFE.', { description: e.message }));
       if (temTef && sitef && tefDocRef.current) {
         await finalizar(sitef, tefDocRef.current, true).catch((e) =>
           showErrorToast('A nota saiu, mas o TEF não foi confirmado.', { description: `${e.message} Confira a transação no SiTEF: sem confirmação ela é desfeita.`, duration: Infinity }));
@@ -1246,7 +1243,6 @@ ${avisoPendentes(fila.length)}`);
       novaVenda();
       eanInputRef.current?.focus();
     } catch (err: any) {
-      janela?.close();
       // O pedido nem chegou ao servidor (sem rede ou servidor fora do ar)
       const semServidor = !chegou;
       showErrorToast(semServidor ? 'Sem conexão com o servidor: a venda só é concluída com conexão.' : 'A venda não foi concluída.', {

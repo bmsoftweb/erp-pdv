@@ -2,6 +2,11 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.14 — 2026-11-30
+
+- Impressão direta: o DANFE (emissão, reimpressão e 2ª via de contingência) vai para a impressão sem abrir aba; com o Chrome/PWA do caixa aberto com `--kiosk-printing`, sai direto na impressora padrão do Windows.
+- PDV instalado (PWA): ao abrir, volta ao monitor principal do Windows, ocupando a tela toda, quando o Chrome o reabre no monitor do cliente (precisa da permissão de gerenciamento de janelas).
+
 ## 0.1.13 — 2026-11-30
 
 - Teclado virtual: botão X no canto para fechar sem ir ao menu "Mais"; o link do login acompanha.

@@ -17,25 +17,35 @@ export async function baixar(r: Response, nomePadrao: string) {
 }
 
 /**
- * DANFE (NFC-e ou NF-e) gerado pelo erp-nfe, aberto para imprimir. `janela` é uma aba aberta antes,
- * ainda no clique/tecla do caixa: aberta depois da emissão (que demora) o navegador bloquearia o pop-up.
+ * Manda para a impressora pelo print() de um iframe escondido (`src` = endereço, ou `html` pronto). Com o Chrome do
+ * caixa aberto com --kiosk-printing, sai direto na impressora padrão do Windows, sem a janela de impressão.
  */
-export async function imprimirDanfe(chave: string, janela?: Window | null, via?: 'estabelecimento') {
-  try {
-    const r = await fetch('/api/nfce/danfe', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chave, ...(via && { via }) }),
-    });
-    if (!r.ok) throw new Error(await erroDe(r));
-    const url = URL.createObjectURL(await r.blob());
-    if (janela && !janela.closed) janela.location.href = url;
-    else if (!window.open(url, '_blank')) throw new Error('O navegador bloqueou a janela do DANFE: libere os pop-ups deste site.');
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  } catch (e) {
-    janela?.close();
-    throw e;
-  }
+export function imprimirNoFrame(conteudo: { src: string } | { html: string }): Promise<void> {
+  return new Promise((ok) => {
+    const f = document.createElement('iframe');
+    f.style.cssText = 'position:fixed;width:0;height:0;border:0';
+    f.onload = () => {
+      f.contentWindow?.print();
+      setTimeout(() => f.remove(), 60_000);
+      ok();
+    };
+    if ('src' in conteudo) f.src = conteudo.src;
+    else f.srcdoc = conteudo.html;
+    document.body.appendChild(f);
+  });
+}
+
+/** DANFE (NFC-e ou NF-e) gerado pelo erp-nfe, direto para a impressora */
+export async function imprimirDanfe(chave: string, via?: 'estabelecimento') {
+  const r = await fetch('/api/nfce/danfe', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chave, ...(via && { via }) }),
+  });
+  if (!r.ok) throw new Error(await erroDe(r));
+  const url = URL.createObjectURL(await r.blob());
+  await imprimirNoFrame({ src: url });
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 /** NFC-e emitida em contingência offline: tpEmis 9 no 35º dígito da chave */

@@ -123,6 +123,28 @@ export async function abrirTelaCliente() {
   return !!janela;
 }
 
+/**
+ * PDV instalado (PWA): o Chrome reabre a janela onde a última janela do app fechou, e às vezes foi a tela do
+ * cliente, no outro monitor. Ao abrir, leva o PDV de volta ao monitor principal do Windows, ocupando a área toda.
+ * Só com a permissão de gerenciamento de janelas já dada (não pergunta ao abrir); fora do app instalado o
+ * navegador ignora o moveTo.
+ */
+export async function voltarAoMonitorPrincipal() {
+  try {
+    const w = window as any;
+    if (!w.getScreenDetails || !matchMedia('(display-mode: standalone)').matches) return;
+    const p = await navigator.permissions.query({ name: 'window-management' as PermissionName });
+    if (p.state !== 'granted') return;
+    const telas = await w.getScreenDetails();
+    const principal = telas.screens.find((s: any) => s.isPrimary);
+    if (!principal || telas.currentScreen === principal) return;
+    window.moveTo(principal.availLeft, principal.availTop);
+    window.resizeTo(principal.availWidth, principal.availHeight);
+  } catch {
+    /* navegador sem a API: fica onde abriu */
+  }
+}
+
 let aberta: Window | null = null;
 
 export function fecharTelaCliente() {

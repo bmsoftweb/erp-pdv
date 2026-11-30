@@ -215,7 +215,7 @@ export function NotasPdv({ onFechar, confirmar }: { onFechar: () => void; confir
                 <td className="border border-stone-200 px-2 py-1.5 font-mono">{n.destinatario_documento || ''}</td>
                 <td className="border border-stone-200 px-2 py-1.5 text-right font-mono">{brl(n.valor_total)}</td>
                 <td className="border border-stone-200 px-2 py-1 text-center whitespace-nowrap">
-                  <button type="button" className={`${ICONE} text-stone-600 hover:bg-stone-100`} title="Imprimir" data-dica-desc="Abre o DANFE para imprimir" onClick={() => imprimir(n)}>
+                  <button type="button" className={`${ICONE} text-stone-600 hover:bg-stone-100`} title="Imprimir" data-dica-desc="Manda o DANFE para a impressora" onClick={() => imprimir(n)}>
                     <Printer size={16} />
                   </button>
                   <button
