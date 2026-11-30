@@ -2,6 +2,11 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.17 — 2026-11-30
+
+- DANFE da NFC-e em ESC/POS nativo: com o agente no modo ESC/POS, o PDV pede ao erp-nfe (0.1.26) os comandos prontos e o cupom sai com as letras da própria impressora (fonte B no texto, fonte A em negrito nos destaques) e o QR-Code gerado por ela, bem mais rápido que a imagem. Em qualquer falha (agente antigo, erp-nfe sem o ESC/POS, NF-e em folha), imprime pelo PDF como antes.
+- Agente BMsoft Impressão 1.1.0: informa o modo e a largura da bobina no `/status` e imprime comandos ESC/POS prontos (`application/octet-stream`), acrescentando o corte. Para atualizar: Sair no ícone do agente e abrir o `.exe` novo.
+
 ## 0.1.16 — 2026-11-30
 
 - Agente de impressão BMsoft Impressão (`agente/`, compilado com `agente/compilar.cmd` em `public/agente/BMImpressao.exe`, baixado em Mais → "Baixar o agente de impressão"): fica perto do relógio, abre com o Windows e imprime o DANFE e os comprovantes TEF direto, sem a janela do navegador e sem o espaço em branco do driver. Cada site é liberado uma vez no próprio agente; sem ele, o PDV imprime pelo navegador como antes.

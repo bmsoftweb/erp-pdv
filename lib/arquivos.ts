@@ -42,7 +42,7 @@ export const AGENTE_IMPRESSAO = '/agente/BMImpressao.exe';
  * Manda ao agente (PDF do DANFE ou texto do comprovante). false = sem agente, site não liberado nele, impressora
  * com erro ou DANFE em folha A4: quem chamou imprime pelo navegador.
  */
-export async function peloAgente(corpo: Blob, tipo: 'application/pdf' | 'text/plain; charset=utf-8'): Promise<boolean> {
+export async function peloAgente(corpo: Blob, tipo: 'application/pdf' | 'text/plain; charset=utf-8' | 'application/octet-stream'): Promise<boolean> {
   try {
     const r = await fetch('http://127.0.0.1:17890/imprimir', { method: 'POST', headers: { 'Content-Type': tipo }, body: corpo });
     if (!r.ok && r.status !== 415) console.warn('BMsoft Impressão:', await erroDe(r));
@@ -57,13 +57,32 @@ export function abrirGaveta() {
   fetch('http://127.0.0.1:17890/gaveta', { method: 'POST' }).catch(() => {});
 }
 
+/** Agente no modo ESC/POS: largura da bobina em pontos (576 = 80 mm, 384 = 58 mm); null = driver ou sem agente */
+async function larguraEscpos(): Promise<number | null> {
+  try {
+    const s = await (await fetch('http://127.0.0.1:17890/status', { signal: AbortSignal.timeout(1500) })).json();
+    return s?.modo === 'escpos' ? Number(s.largura) || 576 : null;
+  } catch {
+    return null;
+  }
+}
+
 /** DANFE (NFC-e ou NF-e) gerado pelo erp-nfe, direto para a impressora */
 export async function imprimirDanfe(chave: string, via?: 'estabelecimento') {
-  const r = await fetch('/api/nfce/danfe', {
+  const corpo = (extra = {}) => ({
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chave, ...(via && { via }) }),
+    body: JSON.stringify({ chave, ...(via && { via }), ...extra }),
   });
+  // Térmica em ESC/POS: comandos prontos (letras e QR-Code da impressora); falhou (NF-e em folha etc.), vai o PDF
+  const largura = await larguraEscpos();
+  if (largura) {
+    const e = await fetch('/api/nfce/danfe', corpo({ formato: 'escpos', largura })).catch(() => null);
+    // erp-nfe sem o ESC/POS devolve o PDF: não manda PDF cru para a térmica
+    const comandos = e?.ok && e.headers.get('Content-Type')?.startsWith('application/octet-stream');
+    if (comandos && (await peloAgente(await e.blob(), 'application/octet-stream'))) return;
+  }
+  const r = await fetch('/api/nfce/danfe', corpo());
   if (!r.ok) throw new Error(await erroDe(r));
   const pdf = await r.blob();
   if (await peloAgente(pdf, 'application/pdf')) return;

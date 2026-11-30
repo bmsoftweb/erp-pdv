@@ -29,7 +29,7 @@ using Windows.Storage.Streams;
 
 static class Agente
 {
-    const string VERSAO = "1.0.0";
+    const string VERSAO = "1.1.0";
     const int PORTA = 17890;
     const string CHAVE_RUN = @"Software\Microsoft\Windows\CurrentVersion\Run";
     const string NOME_RUN = "BMsoftImpressao";
@@ -306,7 +306,8 @@ static class Agente
             string caminho = req.Url.AbsolutePath.TrimEnd('/');
             if (req.HttpMethod == "GET" && caminho == "/status")
             {
-                Responder(resp, 200, "{\"ok\":true,\"versao\":\"" + VERSAO + "\",\"impressora\":" + Json(NomeImpressora()) + "}");
+                Responder(resp, 200, "{\"ok\":true,\"versao\":\"" + VERSAO + "\",\"impressora\":" + Json(NomeImpressora()) +
+                    ",\"modo\":\"" + (escpos ? "escpos" : "driver") + "\",\"largura\":" + largura + "}");
                 return;
             }
             if (req.HttpMethod != "POST" || (caminho != "/imprimir" && caminho != "/gaveta"))
@@ -340,7 +341,8 @@ static class Agente
                 if (!ImprimirPdf(corpo)) { Responder(resp, 415, "{\"error\":\"PDF não é de bobina.\"}"); return; }
             }
             else if (tipo.StartsWith("text/plain")) ImprimirTexto(Encoding.UTF8.GetString(corpo));
-            else { Responder(resp, 415, "{\"error\":\"Tipo não suportado: use application/pdf ou text/plain.\"}"); return; }
+            else if (tipo.StartsWith("application/octet-stream") && escpos) ImprimirComandos(corpo);
+            else { Responder(resp, 415, "{\"error\":\"Tipo não suportado: use application/pdf, text/plain ou (no modo ESC/POS) application/octet-stream.\"}"); return; }
             Responder(resp, 200, "{\"ok\":true}");
         }
         catch (Exception e)
@@ -454,6 +456,18 @@ static class Agente
             };
             pd.Print();
             return true;
+        }
+    }
+
+    /** Comandos ESC/POS prontos (DANFE NFC-e gerado no servidor): o agente só acrescenta o corte */
+    static void ImprimirComandos(byte[] comandos)
+    {
+        lock (trava)
+        {
+            var cmd = new MemoryStream();
+            cmd.Write(comandos, 0, comandos.Length);
+            Finalizar(cmd);
+            Enviar(cmd.ToArray(), "Cupom");
         }
     }
 

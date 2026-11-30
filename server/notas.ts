@@ -415,7 +415,7 @@ export function createNotasRouter() {
     return resumo(dados, situacao, m.modelo);
   }));
 
-  /** DANFE (PDF) pela chave, gerado pelo erp-nfe */
+  /** DANFE pela chave, gerado pelo erp-nfe: PDF, ou ESC/POS para a impressora térmica */
   r.post('/nfce/danfe', rota(async (req, res, s) => {
     const empresa = empresaDa(res);
     const uid = Number(s.userId);
@@ -424,10 +424,12 @@ export function createNotasRouter() {
     if (chave.length !== 44) falha('Chave inválida.');
     // 2ª via da contingência com a marca "VIA DO ESTABELECIMENTO" (Anexo 11, art. 104, § 6º)
     const via = req.body?.via === 'estabelecimento' ? '?via=estabelecimento' : '';
-    const resp = await postar(emit.id, uid, `/api/danfe${via}`, { chave, rodape: { operador: s.userName, caixa: s.caixaNumero, versao: await versaoProcesso(empresa) } });
+    // formato 'escpos': comandos prontos para a impressora térmica do agente (largura 576 = 80 mm, 384 = 58 mm)
+    const escpos = req.body?.formato === 'escpos' ? { formato: 'escpos', largura: Number(req.body?.largura) || 576 } : {};
+    const resp = await postar(emit.id, uid, `/api/danfe${via}`, { chave, ...escpos, rodape: { operador: s.userName, caixa: s.caixaNumero, versao: await versaoProcesso(empresa) } });
     if (!resp.ok) falha(mensagemDe(await resp.json().catch(() => ({})), resp.status));
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `inline; filename="DANFE-${chave}.pdf"`);
+    res.setHeader('Content-Type', resp.headers.get('Content-Type') || 'application/pdf');
+    if (!escpos.formato) res.setHeader('Content-Disposition', `inline; filename="DANFE-${chave}.pdf"`);
     res.send(Buffer.from(await resp.arrayBuffer()));
   }));
 
