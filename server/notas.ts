@@ -57,7 +57,7 @@ export const rota = (fn: (req: Request, res: Response, s: SessionData) => Promis
     }
   };
 
-/** Mesmo formato do criarToken do erp-nfe (e do BMBancos): base64url({uid, emp, exp}).assinatura */
+/** Mesmo formato do criarToken do erp-nfe (e do BM-Bancos): base64url({uid, emp, exp}).assinatura */
 export function tokenPara(segredo: string, uid: number, emp: number) {
   const corpo = Buffer.from(JSON.stringify({ uid, emp, exp: Date.now() + 5 * 60_000 })).toString('base64url');
   return `${corpo}.${crypto.createHmac('sha256', segredo).update(corpo).digest('base64url')}`;
@@ -141,7 +141,7 @@ interface PagamentoVenda {
 interface Venda {
   idApp: string;
   itens: ItemVenda[];
-  consumidor?: { documento?: string; nome?: string; ieProdutor?: string };
+  consumidor?: { documento?: string; nome?: string; ieProdutor?: string; estrangeiro?: string };
   pagamentos: PagamentoVenda[];
   /** Desconto (negativo) ou acréscimo (positivo) no total da venda */
   ajusteTotal?: number;
@@ -196,6 +196,9 @@ export async function montarDocumento(v: Venda, emit: any, grupo: number, empres
   // ----- adquirente e modelo (Requisito IV; total ≥ R$ 200.000,00 só em NF-e, Anexo 11 art. 96 § 7º) -----
   const doc = digitos(v.consumidor?.documento);
   if (doc && !(doc.length === 11 ? cpfValido(doc) : doc.length === 14 && cnpjValido(doc))) falha('CPF/CNPJ do consumidor inválido.');
+  // Documento estrangeiro (Requisito IV, II, a): pessoa natural sem CPF, sai NFC-e com idEstrangeiro (5 a 20 caracteres no XML)
+  const estrangeiro = doc ? '' : String(v.consumidor?.estrangeiro ?? '').trim().toUpperCase();
+  if (estrangeiro && !/^[A-Z0-9./-]{5,20}$/.test(estrangeiro)) falha('Documento estrangeiro: de 5 a 20 caracteres (letras, números, ponto, barra ou hífen).');
   const totalVenda = centavos(linhas.reduce((s, l, k) => s + l.liquido + ajustes[k], 0));
   const [[cliente]]: any = doc
     ? await pool.query('SELECT * FROM cad_pessoas WHERE cpf_cnpj = ? AND grupo_id = ? AND ativo = 1 AND date_delete IS NULL LIMIT 1', [doc, grupo])
@@ -311,6 +314,7 @@ export async function montarDocumento(v: Venda, emit: any, grupo: number, empres
         ? { intermediador: { cnpj: digitos(transacao.cnpj), identificador: transacao.identificacao } }
         : { indicadorIntermediador: 0 }),
     },
+    ...(estrangeiro && nfce && { destinatario: { idEstrangeiro: estrangeiro, nome: '', indIEDest: 9 } }),
     ...(doc && {
       destinatario: nfce
         ? { cpf: doc, nome: String(v.consumidor?.nome || '').trim().slice(0, 60), indIEDest: 9 }

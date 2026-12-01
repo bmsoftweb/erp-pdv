@@ -36,7 +36,7 @@ async function api(url: string, corpo?: unknown) {
 }
 
 /**
- * Cobrança PIX no banco (BMBancos): cria a cobrança, mostra o QR Code e consulta até o pagamento cair.
+ * Cobrança PIX no banco (BM-Bancos): cria a cobrança, mostra o QR Code e consulta até o pagamento cair.
  * Cancelar tira a cobrança do ar; se o cliente pagou nesse meio tempo, vale o pagamento.
  */
 export function PixBanco({ valor, referencia, onFim }: {

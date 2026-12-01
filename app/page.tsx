@@ -257,7 +257,7 @@ export default function POSPage({ usuario, onSair }: { usuario: UsuarioPdv; onSa
     cnpjCredenciadora?: string;
     /** Vias do comprovante do TEF, impressas na conclusão (não vão ao servidor) */
     comprovantes?: string[];
-    /** PIX recebido pelo banco (BMBancos): o dinheiro já entrou, não sai desfazendo o cupom */
+    /** PIX recebido pelo banco (BM-Bancos): o dinheiro já entrou, não sai desfazendo o cupom */
     pixTxid?: string;
   }
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
@@ -274,7 +274,7 @@ export default function POSPage({ usuario, onSair }: { usuario: UsuarioPdv; onSa
   const tefDocRef = useRef<DocumentoTef | null>(null);
   /** TEF fora do ar: o cartão é lançado à mão (maquininha à parte) até a próxima venda */
   const [cartaoAMao, setCartaoAMao] = useState(false);
-  /** PDV ligado ao BMBancos: o PIX Dinâmico é cobrado no banco (QR Code na tela) */
+  /** PDV ligado ao BM-Bancos: o PIX Dinâmico é cobrado no banco (QR Code na tela) */
   const [pixBanco, setPixBanco] = useState(false);
   /** Cobrança PIX em andamento (janela aberta) */
   const [pix, setPix] = useState<{ valor: number } | null>(null);
@@ -290,6 +290,8 @@ export default function POSPage({ usuario, onSair }: { usuario: UsuarioPdv; onSa
   const [payCnpj, setPayCnpj] = useState('');
   const [payUf, setPayUf] = useState('');
   const [consumidorDoc, setConsumidorDoc] = useState('');
+  // Consumidor com documento estrangeiro (Requisito IV, II, a): NFC-e com idEstrangeiro no lugar do CPF
+  const [estrangeiro, setEstrangeiro] = useState(false);
   const [consumidorIe, setConsumidorIe] = useState('');
   /** Nome do cadastro (cad_pessoas) do CPF/CNPJ informado; null = sem cadastro ou sem conexão */
   const [consumidorNome, setConsumidorNome] = useState<string | null>(null);
@@ -330,7 +332,7 @@ export default function POSPage({ usuario, onSair }: { usuario: UsuarioPdv; onSa
   }, []);
   const intermediadoresPagamento = intermediadores.filter((i) => i.tipo === 'P' && i.ativo);
   const meioCartao = !!MEIOS_PAGAMENTO.find((m) => m.codigo === paymentForm)?.cartao;
-  // PIX Dinâmico: no banco (BMBancos) quando ligado; senão pelo SiTEF, se o caixa tiver
+  // PIX Dinâmico: no banco (BM-Bancos) quando ligado; senão pelo SiTEF, se o caixa tiver
   const meioPixBanco = pixBanco && paymentForm === '17';
   const viaPixBanco = meioPixBanco && !cartaoAMao;
   const meioTef = !!sitef && !!FUNCAO_SITEF[paymentForm] && !meioPixBanco;
@@ -1071,8 +1073,9 @@ ${ate} (primeiro dia útil seguinte à emissão, Anexo 11, art. 104, § 1º).`);
   /** Desconto (−) ou acréscimo (+) no total da venda, rateado pelos itens no servidor */
   const ajusteTotal = round2((Number(acrescimoTotal) || 0) - (Number(descontoTotal) || 0));
   const total = round2(totalItens + ajusteTotal);
-  const docConsumidor = digitos(consumidorDoc);
-  const docInvalido = !!docConsumidor && !(docConsumidor.length === 11 ? cpfValido(docConsumidor) : docConsumidor.length === 14 && cnpjValido(docConsumidor));
+  const docConsumidor = estrangeiro ? '' : digitos(consumidorDoc);
+  const docEstrangeiro = estrangeiro ? consumidorDoc.trim() : '';
+  const docInvalido = estrangeiro ? !!docEstrangeiro && docEstrangeiro.length < 5 : !!docConsumidor && !(docConsumidor.length === 11 ? cpfValido(docConsumidor) : docConsumidor.length === 14 && cnpjValido(docConsumidor));
   const modeloVenda = modeloDoDocumento(docConsumidor, docConsumidor.length === 11 ? consumidorIe : '', total);
   const docValido = (docConsumidor.length === 11 || docConsumidor.length === 14) && !docInvalido;
   const docFormatado = docConsumidor.length === 11
@@ -1124,6 +1127,7 @@ ${ate} (primeiro dia útil seguinte à emissão, Anexo 11, art. 104, § 1º).`);
   const confirmarCpfOperador = () => {
     if (!cpfValido(cpfOperador)) return void toast.error('CPF inválido.');
     setConsumidorDoc(cpfOperador);
+    setEstrangeiro(false);
     setConsumidorIe('');
     desistirCpf();
   };
@@ -1137,6 +1141,7 @@ ${ate} (primeiro dia útil seguinte à emissão, Anexo 11, art. 104, § 1º).`);
     setEsperandoCpf(false);
     if (m.cpf) {
       setConsumidorDoc(m.cpf);
+      setEstrangeiro(false);
       setConsumidorIe('');
       toast.success('CPF informado pelo cliente.');
     } else toast.info('O cliente não quis CPF na nota.');
@@ -1152,6 +1157,7 @@ ${ate} (primeiro dia útil seguinte à emissão, Anexo 11, art. 104, § 1º).`);
     setPayments([]);
     setPaymentValue('');
     setConsumidorDoc('');
+    setEstrangeiro(false);
     setConsumidorIe('');
     if (esperandoCpf) desistirCpf();
     setInterTransacao(0);
@@ -1190,6 +1196,7 @@ ${ate} (primeiro dia útil seguinte à emissão, Anexo 11, art. 104, § 1º).`);
       valorUnitario: precoItem(i.product),
       ...(i.valorTotal != null && { valorTotal: i.valorTotal }),
     })),
+    ...(docEstrangeiro && { consumidor: { estrangeiro: docEstrangeiro } }),
     ...(docConsumidor && { consumidor: { documento: docConsumidor, ...(consumidorNome && { nome: consumidorNome }), ...(docConsumidor.length === 11 && consumidorIe.trim() && { ieProdutor: consumidorIe.trim() }) } }),
     ajusteTotal,
     discriminarAjustes: discriminar,
@@ -1203,7 +1210,7 @@ ${ate} (primeiro dia útil seguinte à emissão, Anexo 11, art. 104, § 1º).`);
       return;
     }
     if (docInvalido) {
-      showErrorToast('CPF/CNPJ do consumidor inválido.');
+      showErrorToast(estrangeiro ? 'Documento estrangeiro: de 5 a 20 caracteres.' : 'CPF/CNPJ do consumidor inválido.');
       return;
     }
     if (!idVendaRef.current) idVendaRef.current = gerarIdApp();
@@ -1649,7 +1656,10 @@ ${avisoPendentes(fila.length)}`);
                   <div>
                     <div className="flex justify-between items-center mb-1">
                       <span className="flex items-center gap-2">
-                        <label htmlFor="consumidorDoc" className="text-xs font-semibold text-stone-500">CPF/CNPJ do consumidor</label>
+                        <label htmlFor="consumidorDoc" className="text-xs font-semibold text-stone-500">{estrangeiro ? 'Documento estrangeiro' : 'CPF/CNPJ do consumidor'}</label>
+                        <span title="Estrangeiro" data-dica-desc="Consumidor sem CPF, identificado por documento estrangeiro (passaporte etc.): sai NFC-e">
+                          <Toggle checked={estrangeiro} onChange={(v) => { setEstrangeiro(v); setConsumidorDoc(''); setConsumidorIe(''); }} size="sm" label="Estrangeiro" />
+                        </span>
                         <button
                           type="button"
                           onClick={pedirCpf}
@@ -1667,12 +1677,13 @@ ${avisoPendentes(fila.length)}`);
                     <input
                       id="consumidorDoc"
                       className="w-full bg-blue-500/[0.03] p-2 px-3 text-sm font-mono"
-                      inputMode="numeric"
+                      inputMode={estrangeiro ? 'text' : 'numeric'}
                       placeholder="Não informado"
                       value={consumidorDoc}
-                      maxLength={18}
+                      maxLength={estrangeiro ? 20 : 18}
                       onFocus={(e) => e.target.select()}
-                      onChange={(e) => setConsumidorDoc(digitos(e.target.value).slice(0, 14))}
+                      // idEstrangeiro da NF-e: 5 a 20 caracteres, sem espaço
+                      onChange={(e) => setConsumidorDoc(estrangeiro ? e.target.value.replace(/[^A-Za-z0-9./-]/g, '').toUpperCase().slice(0, 20) : digitos(e.target.value).slice(0, 14))}
                     />
                   </div>
                   {docConsumidor.length === 11 && (
@@ -2529,7 +2540,7 @@ ${avisoPendentes(fila.length)}`);
           onFim={(r, erro) => {
             setPix(null);
             if (r) {
-              // tpIntegra 1, CNPJ do banco que recebeu (vem do BMBancos) e o endToEndId como autorização
+              // tpIntegra 1, CNPJ do banco que recebeu (vem do BM-Bancos) e o endToEndId como autorização
               commitPayment(pix.valor, { cnpjCredenciadora: r.cnpj, autorizacao: r.endToEndId || r.txid, comprovantes: [], pixTxid: r.txid });
               toast.success('PIX recebido.');
             } else {

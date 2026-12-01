@@ -2,6 +2,11 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.19 — 2026-11-30
+
+- Consumidor estrangeiro (Requisito IV, II, a): toggle "Estrangeiro" ao lado do CPF/CNPJ do consumidor; ligado, o campo aceita o documento estrangeiro (passaporte etc.: 5 a 20 letras, números, ponto, barra ou hífen) e a venda sai em NFC-e com `idEstrangeiro` no destinatário.
+- O concentrador bancário (erp-bancos) passa a se chamar "BM-Bancos" nas mensagens do PIX no banco.
+
 ## 0.1.18 — 2026-11-30
 
 - Versão do PDV no cabeçalho da tela do cupom ("PDV Cupom · BMsoft Sistemas · v0.1.18"), lida do `package.json` no build: o operador confere se o caixa já está com a versão nova (o PWA só troca de versão ao ser aberto de novo).

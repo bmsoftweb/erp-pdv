@@ -3,11 +3,11 @@ import { empresaDa } from './auth.js';
 import { ErroHttp, falha, rota, tokenPara } from './notas.js';
 
 /**
- * PIX cobrado no banco pelo BMBancos (API Pix do Bacen; BB, Itaú, Bradesco, Santander, Caixa, Sicoob, Sicredi...): cria a cobrança, o caixa mostra o QR Code e
- * consulta até o pagamento cair. As credenciais e o certificado do banco ficam só no BMBancos.
+ * PIX cobrado no banco pelo BM-Bancos (API Pix do Bacen; BB, Itaú, Bradesco, Santander, Caixa, Sicoob, Sicredi...): cria a cobrança, o caixa mostra o QR Code e
+ * consulta até o pagamento cair. As credenciais e o certificado do banco ficam só no BM-Bancos.
  *
- * Autenticação como no erp-nfe: token de sessão do BMBancos (HMAC com o SESSION_SECRET dele, aqui BANCOS_SECRET)
- * para o usuário logado; o BMBancos exige que a empresa da sessão seja a do usuário.
+ * Autenticação como no erp-nfe: token de sessão do BM-Bancos (HMAC com o SESSION_SECRET dele, aqui BANCOS_SECRET)
+ * para o usuário logado; o BM-Bancos exige que a empresa da sessão seja a do usuário.
  */
 
 const configurado = () => !!process.env.BANCOS_URL && (process.env.BANCOS_SECRET || '').length >= 32;
@@ -23,11 +23,11 @@ async function bancos(uid: number, empresa: number, caminho: string, corpo?: unk
       signal: AbortSignal.timeout(45_000),
     });
   } catch (e: any) {
-    throw new ErroHttp(504, `Sem resposta do BMBancos (${e?.message ?? e}).`);
+    throw new ErroHttp(504, `Sem resposta do BM-Bancos (${e?.message ?? e}).`);
   }
   const d: any = await r.json().catch(() => ({}));
-  if (r.status === 401) falha('O BMBancos recusou o acesso: o usuário precisa ser da empresa da sessão, e o BANCOS_SECRET igual ao SESSION_SECRET do BMBancos.', 502);
-  if (!r.ok || !d.success) falha(d.error || `BMBancos: erro ${r.status}.`, 502);
+  if (r.status === 401) falha('O BM-Bancos recusou o acesso: o usuário precisa ser da empresa da sessão, e o BANCOS_SECRET igual ao SESSION_SECRET do BM-Bancos.', 502);
+  if (!r.ok || !d.success) falha(d.error || `BM-Bancos: erro ${r.status}.`, 502);
   return d;
 }
 
@@ -36,7 +36,7 @@ const TXID = /^[A-Za-z0-9]{26,35}$/;
 export function createPixRouter() {
   const r = Router();
 
-  /** O caixa usa a cobrança no banco quando o PDV está ligado ao BMBancos */
+  /** O caixa usa a cobrança no banco quando o PDV está ligado ao BM-Bancos */
   r.get('/pix', rota(async () => ({ ativo: configurado() })));
 
   /** { valor, referencia } -> { contaId, cnpj (do banco que recebe, para a NFC-e), cobranca: { txid, status, valor, pixCopiaECola } } */

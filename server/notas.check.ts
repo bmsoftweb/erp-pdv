@@ -63,12 +63,17 @@ assert.deepEqual((c.documento as any).pagamentos[0].cartao, { integracao: 2, cnp
 // TEF: o CNPJ da credenciadora que o SiTEF devolveu vale no lugar do CNPJ do intermediador
 const t = await montarDocumento({ ...venda, ajusteTotal: 0, pagamentos: [{ tPag: '04', valor: 39.99, intermediadorId: 6, integracao: 1, cnpjCredenciadora: '16501555000157', bandeira: '1', autorizacao: 'A9' }] } as any, emit, 0, 1);
 assert.deepEqual((t.documento as any).pagamentos[0].cartao, { integracao: 1, cnpj: '16501555000157', bandeira: '01', autorizacao: 'A9' });
-// PIX cobrado no banco (BMBancos): integrado, CNPJ do Banco do Brasil e o endToEndId como autorização, sem bandeira
+// PIX cobrado no banco (BM-Bancos): integrado, CNPJ do Banco do Brasil e o endToEndId como autorização, sem bandeira
 const px = await montarDocumento({ ...venda, ajusteTotal: 0, pagamentos: [{ tPag: '17', valor: 39.99, intermediadorId: 6, integracao: 1, cnpjCredenciadora: '00000000000191', autorizacao: 'E00000000202611201200abcdef12345' }] } as any, emit, 0, 1);
 assert.deepEqual((px.documento as any).pagamentos[0].cartao, { integracao: 1, cnpj: '00000000000191', autorizacao: 'E00000000202611201200abcdef12345' });
 await assert.rejects(montarDocumento({ ...venda, ajusteTotal: 0, pagamentos: [{ tPag: '03', valor: 50, intermediadorId: 6 }] } as any, emit, 0, 1), /o troco só sai de pagamento em dinheiro/);
 // Dinheiro (1,00) menor que o troco (11,01): recusado, igual ao DAV do erp-vendas
 await assert.rejects(montarDocumento({ ...venda, pagamentos: [{ tPag: '01', valor: 1, intermediadorId: 5 }, { tPag: '03', valor: 49, intermediadorId: 6 }] } as any, emit, 0, 1), /dinheiro \(1\.00\) precisa ser maior/);
+// Documento estrangeiro (Requisito IV, II, a): NFC-e com idEstrangeiro
+const ex = await montarDocumento({ ...venda, consumidor: { estrangeiro: 'ab123456' } } as any, emit, 0, 1);
+assert.equal(ex.modelo, '65');
+assert.deepEqual((ex.documento as any).destinatario, { idEstrangeiro: 'AB123456', nome: '', indIEDest: 9 });
+await assert.rejects(montarDocumento({ ...venda, consumidor: { estrangeiro: 'A1 2' } } as any, emit, 0, 1), /Documento estrangeiro/);
 // Serviço: recusado no caixa
 await assert.rejects(montarDocumento({ ...venda, itens: [{ produtoId: 4, quantidade: 1, valorUnitario: 5 }], ajusteTotal: 0 } as any, emit, 0, 1), /serviço não é vendido no caixa/);
 // Grupo tributário sem CST do IBS/CBS e cClassTrib: recusado, apontando produto e grupo
