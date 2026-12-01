@@ -2,6 +2,10 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.20 — 2026-12-01
+
+- Emitente da NFC-e pelo id da filial, não mais pelo CNPJ: a empresa 0 (testes, homologação) e a 1 (notas verdadeiras) usam o mesmo CNPJ e certificado, cada uma com o próprio emitente no erp-nfe (0.1.29, script `extras/2026-12-01_emitente_testes_empresa_0.sql` de lá).
+
 ## 0.1.19 — 2026-11-30
 
 - Consumidor estrangeiro (Requisito IV, II, a): toggle "Estrangeiro" ao lado do CPF/CNPJ do consumidor; ligado, o campo aceita o documento estrangeiro (passaporte etc.: 5 a 20 letras, números, ponto, barra ou hífen) e a venda sai em NFC-e com `idEstrangeiro` no destinatário.

@@ -87,12 +87,12 @@ async function chamar(emitente: number, uid: number, caminho: string, corpo?: un
 const mensagemDe = (d: any, status: number) =>
   [d?.error || d?.motivo || `HTTP ${status}`, ...(Array.isArray(d?.errosSchema) ? d.errosSchema.map((e: any) => `• ${e?.mensagem ?? e}`) : [])].join('\n');
 
-/** Emitente do erp-nfe para o usuário logado: o CNPJ da filial da sessão, que precisa ser a do usuário */
+/** Emitente do erp-nfe para o usuário logado: o da filial da sessão (mesmo id; o CNPJ pode se repetir), que precisa ser a do usuário */
 async function emitenteDe(uid: number, empresa: number) {
   const [[e]]: any = await pool.query(
     `SELECT e.* FROM sys_usuarios u
        JOIN sys_empresas se ON se.id = u.empresa_id
-       JOIN nfe_empresas e ON e.cnpj = se.cnpj COLLATE utf8mb4_unicode_ci
+       JOIN nfe_empresas e ON e.id = se.id
       WHERE u.id = ? AND se.id = ? AND u.ativo = 1 AND se.ativo = 1 AND e.ativo = 1
       LIMIT 1`,
     [uid, empresa],
@@ -100,7 +100,7 @@ async function emitenteDe(uid: number, empresa: number) {
   if (e) return e;
   const [[se]]: any = await pool.query('SELECT cnpj, nome_fantasia, razao_social FROM sys_empresas WHERE id = ?', [empresa]);
   const nome = se?.nome_fantasia || se?.razao_social || `empresa ${empresa}`;
-  const [[em]]: any = await pool.query('SELECT ativo FROM nfe_empresas WHERE cnpj = ? COLLATE utf8mb4_unicode_ci LIMIT 1', [se?.cnpj ?? '']);
+  const [[em]]: any = await pool.query('SELECT ativo FROM nfe_empresas WHERE id = ?', [empresa]);
   if (!em) falha(`${nome} (CNPJ ${se?.cnpj || 'vazio'}) não está cadastrada como emitente no erp-nfe.`);
   if (!Number(em.ativo)) falha(`${nome} está inativa como emitente no erp-nfe.`);
   falha(`Seu usuário é de outra empresa, e o erp-nfe só emite pela empresa do próprio usuário. Entre com um usuário de ${nome}.`);
