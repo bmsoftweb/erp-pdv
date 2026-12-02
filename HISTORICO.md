@@ -2,6 +2,10 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.23 — 2026-12-02
+
+- Botão de tela cheia (só o ícone) logo à direita do "Sair", no cabeçalho do operador: faz o mesmo que o item 8 do menu Mais e troca o ícone ao entrar e sair (inclusive pelo Esc).
+
 ## 0.1.22 — 2026-12-02
 
 - Menu Mais da tela do operador: item 8 "Tela cheia" (como o F11), que vira "Sair da tela cheia" quando ligado.

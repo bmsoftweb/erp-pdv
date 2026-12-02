@@ -217,6 +217,17 @@ export default function POSPage({ usuario, onSair }: { usuario: UsuarioPdv; onSa
   const [maisAberto, setMaisAberto] = useState(false);
   /** Código 66 ou botão: menu "Mais" escolhido pelas setas */
   const menuMais = useMenuTeclado(maisAberto, setMaisAberto);
+  /** Tela cheia como o F11 (botão ao lado do Sair e item do menu Mais); o Esc também sai */
+  const [telaCheia, setTelaCheia] = useState(!!document.fullscreenElement);
+  useEffect(() => {
+    const mudou = () => setTelaCheia(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', mudou);
+    return () => document.removeEventListener('fullscreenchange', mudou);
+  }, []);
+  // O clique (ou a tecla do número no menu) é o gesto que o navegador exige para a tela cheia
+  const alternarTelaCheia = () =>
+    void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() =>
+      showErrorToast('O navegador não deixou entrar em tela cheia. Use a tecla F11.'));
   /** F6: número do item a cancelar (null = janela fechada) */
   const [cancelarItem, setCancelarItem] = useState<string | null>(null);
   /** Código 00: tela de ajuda com os atalhos */
@@ -1512,6 +1523,16 @@ ${avisoPendentes(fila.length)}`);
                 <LogOut size={14} />
                 <span className="hidden sm:inline">Sair</span>
               </button>
+              <button
+                type="button"
+                onClick={alternarTelaCheia}
+                title={telaCheia ? 'Sair da tela cheia' : 'Tela cheia'}
+                data-dica-desc="Como o F11: esconde as barras do navegador"
+                aria-label={telaCheia ? 'Sair da tela cheia' : 'Tela cheia'}
+                className={`${BOTAO_SECUNDARIO} hover:text-blue-700`}
+              >
+                {telaCheia ? <Minimize size={14} /> : <Maximize size={14} />}
+              </button>
             </div>
           </div>
         </header>
@@ -2159,10 +2180,7 @@ ${avisoPendentes(fila.length)}`);
                          a.click();
                          toast.info('Abra o BMImpressao.exe baixado neste computador.', { description: 'Ele se instala sozinho, fica perto do relógio e abre com o Windows. Na primeira impressão, libere o PDV na pergunta que aparece.', duration: 15000 });
                        }, false],
-                       // Como o F11: o clique (ou a tecla do número) é o gesto que o navegador exige para a tela cheia
-                       [document.fullscreenElement ? Minimize : Maximize, document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia', 'Como o F11: esconde as barras do navegador', () =>
-                         void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() =>
-                           showErrorToast('O navegador não deixou entrar em tela cheia. Use a tecla F11.')), false],
+                       [telaCheia ? Minimize : Maximize, telaCheia ? 'Sair da tela cheia' : 'Tela cheia', 'Como o F11: esconde as barras do navegador', alternarTelaCheia, false],
                      ] as const).map(([Icone, nome, desc, acao, bloqueado], n) => (
                        <button
                          key={nome}
