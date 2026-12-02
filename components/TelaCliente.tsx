@@ -126,6 +126,14 @@ export function TelaCliente() {
               ? `Olá, ${estado.cliente}!`
               : "Seja bem-vindo!"}
           </p>
+          {/* Com imagens do dia, os mesmos slides da tela do operador rodam na tela inteira (sem imagem, fica o CAIXA LIVRE) */}
+          <div className="absolute inset-0 flex flex-col empty:hidden">
+            <Vitrine tela="caixa" esticar className="flex-1">
+              <span className="absolute top-5 left-5 px-6 py-2 rounded-full bg-blue-600/90 text-2xl font-black tracking-tight shadow-lg pointer-events-none">
+                CAIXA LIVRE
+              </span>
+            </Vitrine>
+          </div>
         </div>
       ) : (
         // Mesmo visual do cupom na tela do caixa: papel amarelo, último item com a barra âmbar e a faixa do TOTAL

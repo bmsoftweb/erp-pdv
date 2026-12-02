@@ -2,6 +2,10 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.21 — 2026-12-02
+
+- Tela do cliente com o caixa livre: os mesmos slides da tela do operador rodam na tela inteira, esticados até preencher tudo, com o selo "CAIXA LIVRE" no canto. Sem imagem do dia, continua a tela azul do CAIXA LIVRE.
+
 ## 0.1.20 — 2026-12-01
 
 - Emitente da NFC-e pelo id da filial, não mais pelo CNPJ: a empresa 0 (testes, homologação) e a 1 (notas verdadeiras) usam o mesmo CNPJ e certificado, cada uma com o próprio emitente no erp-nfe (0.1.29, script `extras/2026-12-01_emitente_testes_empresa_0.sql` de lá).

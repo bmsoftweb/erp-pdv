@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { isoDeHoje } from './DateField';
 
 /** Imagem ativa da filial que ainda não venceu (pdv_imagens, cadastrada no BM-Master) */
@@ -66,7 +66,19 @@ async function lerCache(CACHE: string, LISTA: string): Promise<Exibida[]> {
  * com o caixa aberto já sem conexão; a cada 10 min atualiza o cache (se der) e refiltra pelo dia. Sem imagem do
  * dia, não ocupa nada. Fora de contexto seguro (http em IP da rede) não há Cache Storage: só online, como antes.
  */
-export function Vitrine({ className = 'mt-4 flex-1 min-h-[180px] rounded-lg border border-stone-200', tela = 'caixa' }: { className?: string; tela?: 'caixa' | 'cliente' }) {
+export function Vitrine({
+  className = 'mt-4 flex-1 min-h-[180px] rounded-lg border border-stone-200',
+  tela = 'caixa',
+  esticar = false,
+  children,
+}: {
+  className?: string;
+  tela?: 'caixa' | 'cliente';
+  /** Imagem esticada até preencher tudo (deforma; tela cheia do cliente no caixa livre) em vez de inteira com fundo desfocado */
+  esticar?: boolean;
+  /** Por cima dos slides, só quando há imagem (ex.: o selo CAIXA LIVRE da tela do cliente) */
+  children?: ReactNode;
+}) {
   // Cada tela tem o seu cache: a do cliente roda em outra janela, com as imagens verticais
   const CACHE = tela === 'cliente' ? 'pdv-vitrine-cliente' : 'pdv-vitrine';
   const LISTA = tela === 'cliente' ? '/api/imagens?tela=cliente' : '/api/imagens';
@@ -112,8 +124,8 @@ export function Vitrine({ className = 'mt-4 flex-1 min-h-[180px] rounded-lg bord
         return (
           <div key={img.id} className={`absolute inset-0 transition-opacity duration-1000 ${i === n ? 'opacity-100' : 'opacity-0'}`}>
             {/* Fundo desfocado da própria imagem: a imagem inteira aparece (contain) sem faixas vazias */}
-            <img src={src} alt="" aria-hidden className="absolute inset-0 w-full h-full object-cover blur-xl scale-110 opacity-60" />
-            <img src={src} alt={img.titulo || ''} className="absolute inset-0 w-full h-full object-contain" />
+            {!esticar && <img src={src} alt="" aria-hidden className="absolute inset-0 w-full h-full object-cover blur-xl scale-110 opacity-60" />}
+            <img src={src} alt={img.titulo || ''} className={`absolute inset-0 w-full h-full ${esticar ? 'object-fill' : 'object-contain'}`} />
             {img.titulo && (
               <p className="absolute inset-x-0 bottom-0 px-5 pt-10 pb-4 bg-gradient-to-t from-black/75 to-transparent text-white text-2xl font-bold leading-tight drop-shadow">
                 {img.titulo}
@@ -129,6 +141,7 @@ export function Vitrine({ className = 'mt-4 flex-1 min-h-[180px] rounded-lg bord
           ))}
         </div>
       )}
+      {children}
     </div>
   );
 }
