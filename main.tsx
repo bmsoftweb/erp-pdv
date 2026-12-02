@@ -7,6 +7,9 @@ import { fecharNoMaster } from '@/lib/origemMaster';
 import POSPage, { UsuarioPdv } from './app/page';
 import LoginPage from './app/login';
 import { Dica } from './components/Dica';
+import { Pesagem } from './components/Pesagem';
+import { Garcom } from './components/Garcom';
+import { Cozinha } from './components/Cozinha';
 import { esquecerPaf } from './lib/paf';
 import { TecladoVirtual } from './components/TecladoVirtual';
 import { TelaCliente } from './components/TelaCliente';
@@ -88,7 +91,12 @@ function Portao() {
   if (usuario === null) return <LoginPage onEntrou={carregar} />;
   return (
     <>
-      <POSPage usuario={usuario} onSair={sair} />
+      {/* Posto de pesagem do self-service (computador ao lado da balança do buffet): só a pesagem */}
+      {/* Celular do garçom: só as mesas, sem fechar (o fechamento é no caixa) */}
+      {location.pathname === '/pesagem' ? <Pesagem usuario={usuario} onSair={sair} />
+        : location.pathname === '/garcom' ? <Garcom usuario={usuario} onSair={sair} />
+        : location.pathname === '/cozinha' ? <Cozinha usuario={usuario} onSair={sair} />
+        : <POSPage usuario={usuario} onSair={sair} />}
       {expirou && (
         <div className="fixed inset-0 z-[150] overflow-auto">
           <LoginPage onEntrou={carregar} />

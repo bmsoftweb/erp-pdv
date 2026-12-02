@@ -127,11 +127,34 @@ export default function LoginPage({ onEntrou }: { onEntrou: () => void }) {
       {/* Painel esquerdo: identidade visual (oculto em telas pequenas) */}
       <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden flex-col p-12 bg-white isolate">
         <div className="absolute inset-0 -z-10 pointer-events-none overflow-hidden">
+          {/* Frente de caixa: monitor com o cupom e o total, impressora de cupom, teclado e gaveta */}
           <svg viewBox="0 0 380 470" aria-hidden="true" className="absolute top-1/2 right-[6%] -translate-y-1/2 w-[min(440px,70%)] text-indigo-200">
             <g fill="currentColor">
-              {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-                <rect key={i} x={30 + (i % 2) * 16} y={60 + i * 40} width={304} height={26} rx={4} opacity={0.35 + i * 0.07} />
+              {/* Monitor */}
+              <rect x={20} y={40} width={250} height={190} rx={14} opacity={0.5} />
+              <rect x={34} y={54} width={222} height={150} rx={6} fill="#fff" opacity={0.85} />
+              {[0, 1, 2, 3].map((i) => (
+                <g key={i} opacity={0.7}>
+                  <rect x={48} y={70 + i * 22} width={130} height={10} rx={3} />
+                  <rect x={200} y={70 + i * 22} width={42} height={10} rx={3} />
+                </g>
               ))}
+              <rect x={48} y={166} width={194} height={24} rx={4} />
+              <rect x={125} y={230} width={40} height={36} opacity={0.55} />
+              <rect x={85} y={262} width={120} height={12} rx={6} opacity={0.7} />
+              {/* Impressora de cupom */}
+              <rect x={302} y={110} width={56} height={80} rx={2} opacity={0.3} />
+              {[0, 1, 2].map((i) => <rect key={i} x={310} y={122 + i * 14} width={40} height={5} rx={2} opacity={0.7} />)}
+              <rect x={290} y={180} width={80} height={94} rx={12} opacity={0.55} />
+              <rect x={298} y={190} width={64} height={6} rx={3} opacity={0.9} />
+              {/* Teclado e gaveta */}
+              <rect x={10} y={290} width={360} height={130} rx={14} opacity={0.4} />
+              <rect x={30} y={304} width={320} height={44} rx={6} opacity={0.3} />
+              {[0, 1].map((r) => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((c) => (
+                <rect key={`${r}-${c}`} x={40 + c * 31} y={311 + r * 16} width={24} height={10} rx={2} opacity={0.6} />
+              )))}
+              <rect x={30} y={364} width={320} height={8} rx={4} opacity={0.75} />
+              <rect x={160} y={386} width={60} height={12} rx={6} opacity={0.95} />
             </g>
           </svg>
           <div className="absolute top-[15%] left-[10%] w-[280px] h-[280px] rounded-[40%] rotate-12 blur-3xl bg-indigo-100/70" />

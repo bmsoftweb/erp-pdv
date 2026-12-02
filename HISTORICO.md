@@ -2,6 +2,22 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.24 — 2026-12-02
+
+PAF-NFC-e SC, Bloco II (bares e restaurantes), conforme `extras/2026-12-02_estudo_paf_bares_restaurantes.md`. Scripts em `extras/` (com reversão): `2026-12-01_pdv_caixas_serie.sql`, `2026-12-02_pdv_contas.sql`, `2026-12-02_pdv_contas_cozinha.sql`, `2026-12-02_pdv_mesas.sql`.
+
+- Mesas e comandas (filial com `paf_restaurante`): lançar, transferir (item, parte dele ou a conta inteira), contestar item e fechar no caixa; a NFC-e leva a mesa/comanda e os itens contestados saem em NFC-e à parte, cancelada logo depois. Aviso "AGUARDE A EMISSÃO DO DOCUMENTO FISCAL" nas telas com itens de mesa.
+- Lançar na mesa/comanda: tela grande com cards dos produtos (foto, categorias da pesquisa por categoria e busca), pedido com vários produtos (− e +, peso nos pesados, total) lançado de uma vez.
+- Cadastro de mesas do salão (Mais → Mesas do salão: número, nome, área, ativa; incluir várias por faixa). Com mesas cadastradas, só abre mesa do cadastro; mapa do salão com as livres e as ocupadas na tela de mesas.
+- Pré-conta impressa (sem dado fiscal e sem os contestados), pelo agente ou pelo navegador.
+- Celular do garçom (`/garcom`), sem fechamento; posto de pesagem do self-service (`/pesagem`), peso só da balança.
+- Pedido para a cozinha (`/cozinha`): mesa, garçom e produtos, sem valor, com botão Pronto; só os produtos marcados "Vai para a cozinha" no erp-estoque.
+- Produção do dia (Mais): produtos vendidos e insumos pela ficha técnica; gera no erp-vendas as vendas 5.926 (insumos) e 1.926 (produtos) para a NF-e.
+- Menu Fiscal: "Mesas Abertas" e "Transferências entre Mesas"; Arquivo V com os registros S4, S5 e S6.
+- Série da NFC-e por caixa (`pdv_caixas.serie_nfce`); sem ela, a menor série ativa que não seja de outro caixa.
+- Diálogo de confirmação por cima das janelas (antes ficava escondido atrás delas).
+- Tela de login com a ilustração de um frente de caixa.
+
 ## 0.1.23 — 2026-12-02
 
 - Botão de tela cheia (só o ícone) logo à direita do "Sair", no cabeçalho do operador: faz o mesmo que o item 8 do menu Mais e troca o ícone ao entrar e sair (inclusive pelo Esc).

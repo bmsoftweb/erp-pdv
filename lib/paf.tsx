@@ -6,17 +6,20 @@ import React, { useEffect, useState } from 'react';
  */
 type PafUf = string | null | undefined;
 
-let cache: Promise<PafUf> | null = null;
+/** Filial da sessão: UF do PAF e se é bar/restaurante (mesas e comandas) */
+interface Filial { pafUf: PafUf; restaurante: boolean }
+
+let cache: Promise<Filial> | null = null;
 const ouvintes = new Set<() => void>();
 
 const ler = () =>
   (cache ??= fetch('/api/user')
     .then((r) => (r.ok ? r.json() : null))
-    .then((u: any): PafUf => (u && 'pafUf' in u ? u.pafUf : undefined))
-    .catch((): PafUf => undefined)
-    .then((uf) => {
-      if (uf === undefined) cache = null; // sem resposta: tenta de novo na próxima leitura
-      return uf;
+    .then((u: any): Filial => ({ pafUf: u && 'pafUf' in u ? u.pafUf : undefined, restaurante: !!u?.restaurante }))
+    .catch((): Filial => ({ pafUf: undefined, restaurante: false }))
+    .then((f) => {
+      if (f.pafUf === undefined) cache = null; // sem resposta: tenta de novo na próxima leitura
+      return f;
     }));
 
 /** Chamado no login: outra filial sem recarregar a página (as telas abertas releem) */
@@ -25,11 +28,11 @@ export const esquecerPaf = () => {
   ouvintes.forEach((f) => f());
 };
 
-export function usePafUf(): PafUf {
-  const [uf, setUf] = useState<PafUf>(undefined);
+function useFilial(): Filial {
+  const [f, setF] = useState<Filial>({ pafUf: undefined, restaurante: false });
   useEffect(() => {
     let vivo = true;
-    const atualizar = () => void ler().then((v) => vivo && setUf(v));
+    const atualizar = () => void ler().then((v) => vivo && setF(v));
     atualizar();
     ouvintes.add(atualizar);
     return () => {
@@ -37,8 +40,13 @@ export function usePafUf(): PafUf {
       ouvintes.delete(atualizar);
     };
   }, []);
-  return uf;
+  return f;
 }
+
+export const usePafUf = (): PafUf => useFilial().pafUf;
+
+/** Filial de bar/restaurante: mesas e comandas no caixa (sem resposta do servidor, desligado) */
+export const useRestaurante = (): boolean => useFilial().restaurante;
 
 /** Mostra o conteúdo só quando a filial usa (ou pode usar) o PAF: some só quando se sabe que não usa */
 export const SoComPaf: React.FC<{ children: React.ReactNode }> = ({ children }) => (usePafUf() === null ? null : <>{children}</>);

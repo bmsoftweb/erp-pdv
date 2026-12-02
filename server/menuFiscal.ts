@@ -2,7 +2,8 @@ import { Router } from 'express';
 import { zipSync, strToU8 } from 'fflate';
 import { pool } from './db.js';
 import { empresaDa, grupoDa } from './auth.js';
-import { pafUf } from './acessoErp.js';
+import { ehRestaurante, pafUf } from './acessoErp.js';
+import { contasAbertas, itensAbertos, transferenciasAbertas } from './contas.js';
 import { emitenteDe, falha, mensagemDe, postar, rota, versaoPaf } from './notas.js';
 import { dataHoraSql } from '../lib/dataHora.js';
 import { digitos, PAF } from '../lib/fiscal.js';
@@ -12,7 +13,7 @@ import { estornarCancelados } from './estoque.js';
  * Menu Fiscal do PAF-NFC-e (Requisito VI): identificação, Registros do PAF-NFC-e (Arquivo I, assinado como o
  * Requisito XII manda), Controle dos DAV, Requisições Externas e exportação dos XML. PAF único (decisão de 23/11/2026):
  * o erp-vendas e a tela do erp-nfe emitem pelo mesmo PAF, então tudo aqui consolida todos os DF-e do emitente
- * (Requisito VI, § 6º). Mesas e combustível não se aplicam.
+ * (Requisito VI, § 6º). Mesas Abertas e Transferências entre Mesas (Arquivo V) só na filial de restaurante; combustível não se aplica.
  */
 
 /**
@@ -82,13 +83,13 @@ async function dadosPaf() {
 }
 
 /** Ambiente em uso no erp-nfe (1 produção, 2 homologação): os arquivos não misturam notas dos dois */
-async function ambienteDe(emitId: number): Promise<number> {
+export async function ambienteDe(emitId: number): Promise<number> {
   const [[c]]: any = await pool.query("SELECT JSON_UNQUOTE(JSON_EXTRACT(dados, '$.webservice.ambiente')) AS ambiente FROM nfe_config WHERE empresa_id = ?", [emitId]);
   return Number(c?.ambiente) || 2;
 }
 
-/** Registros 1 a 3, iguais em todos os arquivos (U, D, W): estabelecimento, desenvolvedora e o PAF-NFC-e */
-async function cabecalho(letra: 'U' | 'D' | 'W', emit: any, empresa: number) {
+/** Registros 1 a 3, iguais em todos os arquivos (U, D, W, S): estabelecimento, desenvolvedora e o PAF-NFC-e */
+async function cabecalho(letra: 'U' | 'D' | 'W' | 'S', emit: any, empresa: number) {
   const [[se]]: any = await pool.query('SELECT inscricao_municipal FROM sys_empresas WHERE id = ?', [empresa]);
   const paf = await dadosPaf();
   return [
@@ -411,6 +412,38 @@ export async function arquivoII(emit: any, empresa: number, f: { inicio?: string
   return linhas.join('\r\n') + '\r\n';
 }
 
+/** Casas do Arquivo V: quantidade como no D5; valor unitário com duas casas (6.5, campo 10 do S5) */
+const CASAS_QTD_V = 4;
+const CASAS_UNIT_V = 2;
+
+/**
+ * Texto do Arquivo V (S1 a S6): mesas e contas de cliente abertas agora, os itens delas ainda sem DF-e (inclusive os
+ * contestados, 6.5.1) e as transferências para elas. No S6 a data, a hora e o número são os da conta de origem (6.6.3).
+ * null quando não há conta aberta
+ */
+export async function arquivoV(emit: any, empresa: number) {
+  const con = pool as any;
+  const contas = await contasAbertas(con, empresa);
+  if (!contas.length) return null;
+  const linhas = await cabecalho('S', emit, empresa);
+  const chave = (abertaEm: string, numero: string) => D(abertaEm) + H(abertaEm) + X(numero, 13);
+  const conta = new Map(contas.map((c: any) => [c.id, chave(c.abertaEm, c.numero)]));
+  for (const k of contas.map((c: any) => conta.get(c.id) + V(c.total, 14)).sort(ascendente)) linhas.push('S4' + k);
+  const itens = (await itensAbertos(con, empresa)).map((i: any) => ({ ...i, k: conta.get(i.contaId)! }));
+  itens.sort((a: any, b: any) => ascendente(a.k, b.k) || a.id - b.id);
+  for (const i of itens)
+    linhas.push(
+      'S5' + i.k + X(codigoMercadoria({ id: i.produtoId, codigo_barras: i.codigoBarras }), 14) + X(i.nome, 100) +
+        V(i.quantidade, 14, CASAS_QTD_V) + X(i.unidade, 3) + V(i.valorUnitario, 14, CASAS_UNIT_V) + CASAS_QTD_V + CASAS_UNIT_V,
+    );
+  for (const t of await transferenciasAbertas(con, empresa))
+    linhas.push(
+      'S6' + chave(t.origem.abertaEm, t.origem.numero) + D(t.em) + H(t.em) + X(codigoMercadoria({ id: t.produtoId, codigo_barras: t.codigoBarras }), 14) +
+        X(t.nome, 100) + V(t.quantidade, 14, CASAS_QTD_V) + X(t.unidade, 3) + V(t.valorUnitario, 14, CASAS_UNIT_V) + CASAS_QTD_V + CASAS_UNIT_V,
+    );
+  return linhas.join('\r\n') + '\r\n';
+}
+
 /** DF-e da exportação XML (Requisito VI, IX): os mesmos do J1/J2/N1/N2, com a normal cancelada (XML assinado, sem protocolo) */
 export async function documentosXml(emitId: number, ambiente: number, modelos: string[], inicio: string, fim: string) {
   const [docs]: any = await pool.query(
@@ -512,6 +545,26 @@ export function createMenuFiscalRouter() {
       res.send(xml);
     }));
   }
+
+  /** Mesas Abertas e Transferências entre Mesas (Requisito VI, V e VI): só na filial de bar ou restaurante (Teste 8) */
+  const soRestaurante = async (empresa: number) => {
+    if (!(await ehRestaurante(empresa))) falha('Esta filial não usa mesas nem contas de cliente.', 403);
+  };
+  r.get('/menu-fiscal/mesas', rota(async (_req, res) => {
+    const empresa = empresaDa(res);
+    await soRestaurante(empresa);
+    return { contas: await contasAbertas(pool as any, empresa), transferencias: await transferenciasAbertas(pool as any, empresa) };
+  }));
+  r.post('/menu-fiscal/mesas-abertas', rota(async (_req, res, s) => {
+    const empresa = empresaDa(res);
+    await soRestaurante(empresa);
+    const uid = Number(s.userId);
+    const emit = await emitenteDe(uid, empresa);
+    const { xml, nome } = await xmlAssinado(emit, uid, 'V', await arquivoV(emit, empresa));
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="PAF-NFCe_MesasAbertas_${emit.cnpj}_${nome}.xml"`);
+    res.send(xml);
+  }));
 
   /** Exportação de arquivos XML (Requisito VI, IX): os DF-e do período e modelo (ou todos), normais e de contingência, em .zip */
   r.post('/menu-fiscal/xml', rota(async (req, res, s) => {

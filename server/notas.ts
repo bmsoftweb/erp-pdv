@@ -6,7 +6,11 @@ import { pafUf } from './acessoErp.js';
 import type { SessionData } from './session.js';
 import { dataHoraSql } from '../lib/dataHora.js';
 import { baixarEstoque, estornarCancelados } from './estoque.js';
+import { conferirItens, fecharSeVazia, prenderItens, soltarItens, type ContaVenda } from './contas.js';
 import { centavos, cnpjValido, cpfValido, digitos, ESTORNO_NFCE, gtinPublico, limiteCancelamento, MEIOS_PAGAMENTO, modeloDoDocumento, PAF, ratear, totalDoItem } from '../lib/fiscal.js';
+
+/** Justificativa (15 a 255 caracteres) do cancelamento da NFC-e dos itens contestados pelo consumidor */
+const CONTESTADOS = 'Itens contestados pelo consumidor e nao consumidos (PAF-NFC-e, Requisito XIII, V)';
 
 /** Momento da Autorização de Uso (dhRecbto do protocolo, com fuso): conta o prazo de cancelamento */
 const AUTORIZACAO = "SUBSTRING(REGEXP_SUBSTR(xml_protocolo, '<dhRecbto>[^<]+'), 11) AS autorizacao";
@@ -132,6 +136,26 @@ async function serieAtiva(emitente: number, modelo: string): Promise<number> {
   return s?.serie ?? falha(`Nenhuma série ativa do modelo ${modelo} no erp-nfe (tela Séries).`);
 }
 
+/**
+ * Série da NFC-e do caixa (RICMS/SC, Anexo 11, art. 96, § 1º, III e IV): a de pdv_caixas.serie_nfce
+ * (extras/2026-12-01_pdv_caixas_serie.sql) ou, sem ela, a menor série ativa que não seja de outro caixa da filial.
+ * SELECT * para funcionar antes de a coluna existir. NF-e (modelo 55) segue a série ativa da empresa.
+ */
+async function serieDoCaixa(emitente: number, modelo: string, empresa: number, caixaId?: number): Promise<number> {
+  if (modelo !== '65' || !caixaId) return serieAtiva(emitente, modelo);
+  const [caixas]: any = await pool.query('SELECT * FROM pdv_caixas WHERE empresa_id = ? AND ativo = 1', [empresa]);
+  const meu = caixas.find((c: any) => Number(c.id) === Number(caixaId));
+  const [ativas]: any = await pool.query('SELECT serie FROM nfe_series WHERE empresa_id = ? AND modelo = ? AND ativo = 1 ORDER BY serie', [emitente, modelo]);
+  const series = ativas.map((a: any) => Number(a.serie));
+  if (meu?.serie_nfce != null) {
+    const serie = Number(meu.serie_nfce);
+    return series.includes(serie) ? serie : falha(`A série ${serie} do caixa ${meu.numero} não está ativa no erp-nfe (tela Séries, modelo 65).`);
+  }
+  const deOutros = new Set(caixas.filter((c: any) => c.serie_nfce != null).map((c: any) => Number(c.serie_nfce)));
+  const livre = series.find((n: number) => !deOutros.has(n));
+  return livre ?? falha('Nenhuma série de NFC-e livre para este caixa: as séries ativas no erp-nfe são de outros caixas. Informe a série do caixa no BM-Master (Caixas (PDV)).');
+}
+
 interface ItemVenda { produtoId: number; quantidade: number; valorUnitario: number; valorTotal?: number }
 interface PagamentoVenda {
   tPag: string; valor: number; intermediadorId: number; cnpjPagamento?: string; ufPagamento?: string; bandeira?: string; autorizacao?: string; integracao?: number;
@@ -148,13 +172,15 @@ interface Venda {
   /** false = emite pelo valor líquido, sem vDesc/vOutro (Requisito VIII, § 2º) */
   discriminarAjustes?: boolean;
   intermediadorTransacaoId?: number;
+  /** Fechamento de mesa ou comanda (Requisito XIII): os itens vêm da conta e o que o caixa mandou em `itens` é ignorado */
+  conta?: ContaVenda;
 }
 
 /**
  * Monta o documento do POST /api/emitir do erp-nfe a partir da venda e do cadastro.
  * `validar`: confere itens, cliente e cadastro sem exigir os pagamentos (o caixa pergunta antes de cobrar)
  */
-export async function montarDocumento(v: Venda, emit: any, grupo: number, empresa: number, validar = false) {
+export async function montarDocumento(v: Venda, emit: any, grupo: number, empresa: number, validar = false, caixaId?: number, mesa?: string) {
   // Filial sem PAF-NFC-e (sys_empresas.paf_uf vazio): intermediador do pagamento opcional e nota sem a identificação do PAF
   const paf = !!(await pafUf(empresa));
   if (!Array.isArray(v.itens) || !v.itens.length) falha('A venda não tem itens.');
@@ -304,7 +330,7 @@ export async function montarDocumento(v: Venda, emit: any, grupo: number, empres
     ide: {
       modelo,
       naturezaOperacao: 'VENDA',
-      serie: await serieAtiva(emit.id, modelo),
+      serie: await serieDoCaixa(emit.id, modelo, empresa, caixaId),
       tipoDocumento: 1,
       finalidade: 1,
       consumidorFinal: nfce || indIEDest === 9 ? 1 : 0,
@@ -336,7 +362,8 @@ export async function montarDocumento(v: Venda, emit: any, grupo: number, empres
     ...(!nfce && { transporte: { modalidadeFrete: 9 } }),
     pagamentos: pagamentos.map(({ intermediador, ...p }) => p),
     ...(troco > 0 && { troco }),
-    ...(paf && { informacoesAdicionais: { obsFisco: [{ campo: 'PAF', texto: PAF.nome }] } }),
+    // Mesa ou comanda que deu origem à nota (Requisito XIII, VII)
+    ...((paf || mesa) && { informacoesAdicionais: { obsFisco: [...(paf ? [{ campo: 'PAF', texto: PAF.nome }] : []), ...(mesa ? [{ campo: 'MESA', texto: mesa }] : [])] } }),
   };
   return { documento, modelo, totalNota, pagamentos, itens, linhas, doc };
 }
@@ -349,9 +376,31 @@ export function createNotasRouter() {
     const v = req.body as Venda;
     if (!/^\d{10,25}$/.test(String(v?.idApp || ''))) falha('Identificação da venda inválida.');
     const empresa = empresaDa(_res);
+    // Mesa ou comanda: os itens ficam presos a esta venda antes de a nota sair; se ela não sair, voltam para a conta
+    const conta = v.conta ? await prenderItens(empresa, v.conta, v.idApp) : null;
+    if (!conta) return emitirVenda(v, _res, s, empresa, null);
+    try {
+      const r = await emitirVenda({ ...v, itens: conta.itens }, _res, s, empresa, conta);
+      if (!v.conta!.contestados) return r;
+      // Itens contestados e não consumidos: a NFC-e deles é cancelada logo depois de autorizada (Requisito XIII, V).
+      // Em contingência só depois da autorização: o caixa avisa e o cancelamento sai pela tela de notas
+      if (r.situacao !== 'autorizada' || !r.chave) return { ...r, cancelamentoPendente: 'A NFC-e dos itens contestados precisa ser cancelada assim que for autorizada.' };
+      const uid = Number(s.userId);
+      return await cancelarNota(await emitenteDe(uid, empresa), uid, empresa, r.chave, CONTESTADOS)
+        .then((c) => ({ ...r, cancelada: true, motivoCancelamento: c.motivo }))
+        .catch((e: any) => ({ ...r, cancelamentoPendente: `A NFC-e dos itens contestados não foi cancelada: ${e?.message || e}. Cancele pela tela de notas.` }));
+    } catch (e) {
+      // 409: a mesma venda está sendo emitida por outra chamada (ou a referência já tem nota): os itens são dela
+      if (!(e instanceof ErroHttp && e.status === 409)) await soltarItens(conta.id, v.idApp).catch((x) => console.error('Itens da conta não voltaram:', x));
+      throw e;
+    }
+  }));
+
+  /** Emissão e registro da venda (o handler acima cuida dos itens da mesa ou comanda) */
+  async function emitirVenda(v: Venda, _res: Response, s: SessionData, empresa: number, conta: { id: number; mesa: string } | null) {
     const uid = Number(s.userId);
     const emit = await emitenteDe(uid, empresa);
-    const m = await montarDocumento(v, emit, grupoDa(_res), empresa);
+    const m = await montarDocumento(v, emit, grupoDa(_res), empresa, false, s.caixaId, conta?.mesa);
     const referencia = `PDV-${v.idApp}`;
 
     const { status, dados } = await chamar(emit.id, uid, '/api/emitir', { referencia, documento: m.documento, sincrono: true, contingencia: m.modelo === '65' });
@@ -375,7 +424,8 @@ export function createNotasRouter() {
           await con.query(
             `INSERT INTO mov_nfce_produtos (id_app, date_update, mov_nfce_id_app, produto_id, produto_ean, qtdade, valor_unit, valor_total)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-            [`${v.idApp.slice(0, 21)}${String(k + 1).padStart(4, '0')}`, agora, v.idApp, l.p.id, digitos(l.p.codigo_barras), l.q, l.referencia, m.itens[k].final],
+            // unitário que saiu no DF-e (vUnCom): a Produção do dia (Teste 18) lista por ele
+            [`${v.idApp.slice(0, 21)}${String(k + 1).padStart(4, '0')}`, agora, v.idApp, l.p.id, digitos(l.p.codigo_barras), l.q, m.itens[k].valorUnitario, m.itens[k].final],
           );
         }
         await con.query('DELETE FROM mov_nfce_pagamentos WHERE mov_nfce_id_app = ?', [v.idApp]);
@@ -393,6 +443,7 @@ export function createNotasRouter() {
               p.cartao?.bandeira ?? null, p.cartao?.autorizacao ?? null, agora],
           );
         }
+        if (conta) await fecharSeVazia(con, conta.id);
         await con.commit();
       } catch (e) {
         await con.rollback();
@@ -417,7 +468,7 @@ export function createNotasRouter() {
     }
     if (['rejeitada', 'denegada'].includes(situacao)) falha(`${m.modelo === '65' ? 'NFC-e' : 'NF-e'} ${situacao}: ${dados?.cStat ?? ''} - ${dados?.motivo ?? ''}`, 422);
     return resumo(dados, situacao, m.modelo);
-  }));
+  }
 
   /** DANFE pela chave, gerado pelo erp-nfe: PDF, ou ESC/POS para a impressora térmica */
   r.post('/nfce/danfe', rota(async (req, res, s) => {
@@ -491,6 +542,10 @@ export function createNotasRouter() {
     const chave = digitos(req.body?.chave);
     const justificativa = String(req.body?.justificativa || '').trim();
     if (justificativa.length < 15) falha('A justificativa do cancelamento precisa ter ao menos 15 caracteres.');
+    return cancelarNota(emit, uid, empresa, chave, justificativa);
+  }));
+
+  async function cancelarNota(emit: any, uid: number, empresa: number, chave: string, justificativa: string) {
     const [[d]]: any = await pool.query(
       `SELECT situacao, protocolo, referencia, modelo, ${AUTORIZACAO} FROM nfe_documentos WHERE empresa_id = ? AND chave = ? AND referencia LIKE 'PDV-%' LIMIT 1`,
       [emit.id, chave],
@@ -506,7 +561,7 @@ export function createNotasRouter() {
     // Os itens voltam ao estoque; se falhar, a próxima venda ou o Menu Fiscal estornam (estornarCancelados)
     await estornarCancelados(empresa).catch((e) => console.error('Estorno do estoque do cancelamento:', e));
     return { success: true, motivo: `${dados.cStat} - ${dados.xMotivo}` };
-  }));
+  }
 
   /** Conciliação financeira (EConf, 110750) dos pagamentos gravados da nota autorizada (Requisito XI, § 7º) */
   r.post('/nfce/econf', rota(async (req, res, s) => {
@@ -602,8 +657,10 @@ export function createNotasRouter() {
   r.post('/nfce/validar', rota(async (req, res, s) => {
     const empresa = empresaDa(res);
     const emit = await emitenteDe(Number(s.userId), empresa);
-    const m = await montarDocumento({ ...(req.body as Venda), pagamentos: [] }, emit, grupoDa(res), empresa, true);
-    return { success: true, modelo: m.modelo };
+    const v = req.body as Venda;
+    const conta = v?.conta ? await conferirItens(empresa, v.conta, String(v.idApp ?? '')) : null;
+    const m = await montarDocumento({ ...v, ...(conta && { itens: conta.itens }), pagamentos: [] }, emit, grupoDa(res), empresa, true, s.caixaId, conta?.mesa);
+    return { success: true, modelo: m.modelo, ...(conta && { total: m.totalNota }) };
   }));
 
   /** DANFE das contingências regeradas e autorizadas já reimpresso: o erp-nfe para de devolvê-las em `autorizadas` */

@@ -30,6 +30,9 @@ export function TelaCliente() {
     if (m.tipo === "estado") setEstado(m.estado);
     if (m.tipo === "pedirCpf") setPedindoCpf(true);
     if (m.tipo === "cancelarCpf") setPedindoCpf(false);
+    // Botão de tela cheia do operador: sem a "Tela cheia automática" no Chrome, entrar falha e fica o "Toque na tela"
+    if (m.tipo === "telaCheia" && m.ligar !== !!document.fullscreenElement)
+      (m.ligar ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => {});
     if (m.tipo === "pix") {
       if (!m.copiaECola) return setPix(null);
       QRCode.toDataURL(m.copiaECola, { margin: 1, width: 420 }).then((qr) =>

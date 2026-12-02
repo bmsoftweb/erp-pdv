@@ -104,7 +104,7 @@ export function Janela({ titulo, onFechar, children, largura = 'max-w-lg', rodap
           </button>
         </div>
         <div className="p-5 overflow-y-auto flex-1 min-h-0">{children}</div>
-        {rodape && <div ref={rodapeRef} className="px-5 py-3 border-t border-stone-200 bg-stone-50 rounded-b-2xl flex justify-end gap-2.5 shrink-0">{rodape}</div>}
+        {rodape && <div ref={rodapeRef} className="px-5 py-3 border-t border-stone-200 bg-stone-50 rounded-b-2xl flex flex-wrap justify-end gap-2.5 shrink-0">{rodape}</div>}
       </div>
       {!menuFiscal && <AvisoMenuFiscal />}
     </div>

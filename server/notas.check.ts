@@ -7,7 +7,9 @@ import { comST, montarDocumento } from './notas.js';
 let pafUfTeste: string | null = 'SC';
 const grupoTrib = { grupo_trib_id: 1, grupo_descricao: 'Revenda', grupo_ativo: 1, origem: 0, cfop_dentro_uf: '5102', cfop_fora_uf: '6102', csosn: '102', aliquota_credito_sn: 0, cst_icms: null, aliquota_icms: 0, cst_pis: '49', aliquota_pis: 0, cst_cofins: '49', aliquota_cofins: 0, cst_ibscbs: null, cclass_trib: null };
 (pool as any).query = async (sql: string, params: any[] = []) => {
-  if (sql.includes('FROM nfe_series')) return [[{ serie: 1 }]];
+  if (sql.includes('FROM nfe_series')) return [sql.includes('LIMIT 1') ? [{ serie: 1 }] : [{ serie: 1 }, { serie: 2 }, { serie: 3 }]];
+  // Caixas da filial: 10 com a série 2, 11 sem série, 12 com a série 9 (inativa no erp-nfe)
+  if (sql.includes('FROM pdv_caixas')) return [[{ id: 10, numero: 1, serie_nfce: 2 }, { id: 11, numero: 2, serie_nfce: null }, { id: 12, numero: 3, serie_nfce: 9 }]];
   if (sql.includes('FROM sys_paf')) return [[{ versao: '9.8.7' }]];
   if (sql.includes('FROM sys_empresas')) return [[{ paf_uf: pafUfTeste }]];
   if (sql.includes('FROM cad_produtos p'))
@@ -46,6 +48,9 @@ assert.equal(d.troco, 11.01);
 assert.deepEqual(d.destinatario, { cpf: '52998224725', nome: '', indIEDest: 9 });
 assert.deepEqual(d.informacoesAdicionais.obsFisco, [{ campo: 'PAF', texto: 'BM-PDV' }]);
 assert.equal(d.ide.versaoProcesso, 'BM-PDV 9.8.7'); // versão da sys_paf
+// Mesa que deu origem à nota (Requisito XIII, VII), depois do PAF
+assert.deepEqual((await montarDocumento(venda as any, emit, 0, 1, false, undefined, '0000000012')).documento.informacoesAdicionais!.obsFisco,
+  [{ campo: 'PAF', texto: 'BM-PDV' }, { campo: 'MESA', texto: '0000000012' }]);
 // IBS UF e CBS só no CST 000 (cesta básica 200 sai zerada); Imposto Seletivo do grupo só onde há CST do IS
 assert.deepEqual([d.itens[0].imposto.ibscbs.aliquotaIBSUF, d.itens[0].imposto.ibscbs.aliquotaCBS], [0, 0]);
 assert.deepEqual([d.itens[1].imposto.ibscbs.aliquotaIBSUF, d.itens[1].imposto.ibscbs.aliquotaCBS], [0.1, 0.9]);
@@ -105,10 +110,18 @@ assert.equal(comST({ csosn: '102', cst_icms: '60' }, true), false);
 assert.equal(comST({ cst_icms: '60' }, false), true);
 assert.equal(comST({ cst_icms: '00' }, false), false);
 
+// Série por caixa (art. 96, § 1º, III): a do caixa; sem ela, a menor ativa que não é de outro caixa; inativa é recusada
+assert.equal(m.documento.ide.serie, 1);
+assert.equal((await montarDocumento(venda as any, emit, 0, 1, false, 10)).documento.ide.serie, 2);
+assert.equal((await montarDocumento(venda as any, emit, 0, 1, false, 11)).documento.ide.serie, 1);
+await assert.rejects(montarDocumento(venda as any, emit, 0, 1, false, 12), /série 9 do caixa 3 não está ativa/);
+
 // Filial sem PAF-NFC-e: sem obsFisco "PAF", verProc só com o nome do app e intermediador do pagamento opcional
 pafUfTeste = null;
 const semPaf: any = (await montarDocumento({ ...venda, pagamentos: [{ tPag: '01', valor: 50, intermediadorId: 0 }] } as any, emit, 0, 1)).documento;
 assert.equal(semPaf.informacoesAdicionais, undefined);
+assert.deepEqual((await montarDocumento({ ...venda, pagamentos: [{ tPag: '01', valor: 50, intermediadorId: 0 }] } as any, emit, 0, 1, false, undefined, 'A7')).documento.informacoesAdicionais!.obsFisco,
+  [{ campo: 'MESA', texto: 'A7' }]);
 assert.equal(semPaf.ide.versaoProcesso, 'BM-PDV');
 assert.deepEqual(semPaf.pagamentos[0], { forma: '01', valor: 50, indPag: 0 });
 // Outros (99) sem intermediador: a descrição é o nome do meio

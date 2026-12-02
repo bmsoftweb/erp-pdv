@@ -41,7 +41,8 @@ type Mensagem =
   | { tipo: 'ola' }
   | { tipo: 'pedirCpf' }
   | { tipo: 'cancelarCpf' }
-  | { tipo: 'cpf'; cpf: string | null };
+  | { tipo: 'cpf'; cpf: string | null }
+  | { tipo: 'telaCheia'; ligar: boolean };
 
 const CANAL = 'pdv-tela-cliente';
 const JANELA = 'pdv-tela-cliente';
@@ -85,6 +86,11 @@ export const pedirEstado = () => enviar({ tipo: 'ola' });
 export const pedirCpfAoCliente = () => enviar({ tipo: 'pedirCpf' });
 export const cancelarCpfNoCliente = () => enviar({ tipo: 'cancelarCpf' });
 export const responderCpf = (cpf: string | null) => enviar({ tipo: 'cpf', cpf });
+/**
+ * Tela cheia do operador também no cliente. Sair sempre dá; entrar sem um toque na janela do cliente só com a
+ * "Tela cheia automática" liberada para o site no Chrome do caixa (política AutomaticFullscreenAllowedForUrls)
+ */
+export const telaCheiaNoCliente = (ligar: boolean) => enviar({ tipo: 'telaCheia', ligar });
 
 /** Tela do cliente ligada neste computador: reabre sozinha ao iniciar o caixa */
 export function telaClienteLembrada() {

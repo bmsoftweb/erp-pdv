@@ -7,23 +7,26 @@ import { DateField } from './DateField';
 import { INPUT_CLASS, LABEL_CLASS } from './campos';
 import { erroDe } from '@/lib/arquivos';
 import { PAF } from '@/lib/fiscal';
-import { SoComPaf } from '@/lib/paf';
+import { SoComPaf, useRestaurante } from '@/lib/paf';
+import { moeda, nomeConta, qtdTexto } from './Mesas';
 
-type Funcao = 'identificacao' | 'registros' | 'dav' | 're' | 'xml';
+type Funcao = 'identificacao' | 'registros' | 'dav' | 're' | 'mesas' | 'transferencias' | 'xml';
 
 /**
  * Menu Fiscal (Requisito VI) na tela principal de vendas, sem senha.
- * PAF único com o erp-vendas (DAV e Requisições Externas vêm de lá); sem mesas nem combustível (§ 2º).
+ * PAF único com o erp-vendas (DAV e Requisições Externas vêm de lá); mesas só na filial de restaurante (Teste 8); sem combustível.
  */
 export function MenuFiscal({ aberto, setAberto }: { aberto: boolean; setAberto: (v: boolean) => void }) {
   const [funcao, setFuncao] = useState<Funcao | null>(null);
   // Aberto pelo botão ou pelo código 88: escolhe com as setas
   const { lista, fechar, teclas } = useMenuTeclado(aberto, setAberto);
+  const restaurante = useRestaurante();
   const itens: [Funcao, string][] = [
     ['identificacao', 'Identificação do PAF-NFC-e'],
     ['registros', 'Registros do PAF-NFC-e'],
     ['dav', 'Controle dos DAV'],
     ['re', 'Requisições Externas (RE)'],
+    ...(restaurante ? ([['mesas', 'Mesas Abertas'], ['transferencias', 'Transferências entre Mesas']] as [Funcao, string][]) : []),
     ['xml', 'Exportação de arquivos XML'],
   ];
 
@@ -67,6 +70,7 @@ export function MenuFiscal({ aberto, setAberto }: { aberto: boolean; setAberto: 
       {funcao === 'registros' && <Registros onFechar={() => setFuncao(null)} />}
       {funcao === 'dav' && <PorSituacao {...DAV} onFechar={() => setFuncao(null)} />}
       {funcao === 're' && <PorSituacao {...RE} onFechar={() => setFuncao(null)} />}
+      {(funcao === 'mesas' || funcao === 'transferencias') && <MesasAbertas transferencias={funcao === 'transferencias'} onFechar={() => setFuncao(null)} />}
       {funcao === 'xml' && <ExportarXml onFechar={() => setFuncao(null)} />}
     </div>
   );
@@ -292,6 +296,83 @@ function ExportarXml({ onFechar }: { onFechar: () => void }) {
           <p className="text-[11px] text-stone-400 mt-1">Inclui as emitidas em contingência.</p>
         </div>
       </div>
+    </Janela>
+  );
+}
+
+/** 'AAAA-MM-DD HH:MM:SS' → 'dd/mm/aaaa HH:MM:SS' */
+const quando = (s: string) => `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)} ${s.slice(11, 19)}`;
+const TH = 'px-2 py-1.5 font-semibold text-stone-500 text-xs';
+const TD = 'px-2 py-1.5 border-t border-stone-100';
+
+/**
+ * Mesas Abertas (Requisito VI, V) ou Transferências entre Mesas (VI): a lista na tela e o Arquivo V assinado,
+ * que é o mesmo nas duas (S4/S5 das mesas e S6 das transferências)
+ */
+function MesasAbertas({ transferencias, onFechar }: { transferencias: boolean; onFechar: () => void }) {
+  const [d, setD] = useState<{ contas: any[]; transferencias: any[] } | null>(null);
+  const [gerando, setGerando] = useState(false);
+  useEffect(() => {
+    fetch('/api/menu-fiscal/mesas')
+      .then(async (r) => (r.ok ? setD(await r.json()) : Promise.reject(new Error(await erroDe(r)))))
+      .catch((e) => toast.error(e.message));
+  }, []);
+  const linhas = d ? (transferencias ? d.transferencias : d.contas) : null;
+  return (
+    <Janela menuFiscal
+      titulo={transferencias ? 'Transferências entre Mesas' : 'Mesas Abertas'}
+      largura="max-w-3xl"
+      onFechar={onFechar}
+      rodape={
+        <>
+          <button type="button" className={BOTAO_SECUNDARIO} onClick={onFechar}>Fechar</button>
+          <button type="button" className={BOTAO_PRIMARIO} disabled={gerando || !d} onClick={() => gerar('/api/menu-fiscal/mesas-abertas', {}, 'mesas-abertas.xml', setGerando)}>
+            {gerando ? 'Gerando…' : 'Gerar e assinar'}
+          </button>
+        </>
+      }
+    >
+      {!linhas ? (
+        <p className="text-sm text-stone-500 flex items-center gap-2"><RefreshCw size={14} className="animate-spin" /> Carregando…</p>
+      ) : !linhas.length ? (
+        <p className="text-sm text-stone-500">{transferencias ? 'Nenhuma transferência para mesa aberta.' : 'Nenhuma mesa ou comanda aberta.'}</p>
+      ) : transferencias ? (
+        <table className="w-full text-sm">
+          <thead><tr>
+            <th className={`${TH} text-center`}>Transferido em</th><th className={`${TH} text-left`}>Origem</th><th className={`${TH} text-left`}>Destino</th>
+            <th className={`${TH} text-left`}>Produto</th><th className={`${TH} text-right`}>Qtd</th><th className={`${TH} text-right`}>Unitário</th>
+          </tr></thead>
+          <tbody>
+            {linhas.map((t, n) => (
+              <tr key={n}>
+                <td className={`${TD} text-center tabular-nums`}>{quando(t.em)}</td>
+                <td className={TD}>{nomeConta(t.origem.tipo)} {t.origem.numero}</td>
+                <td className={TD}>{nomeConta(t.destino.tipo)} {t.destino.numero}</td>
+                <td className={TD}>{t.nome}</td>
+                <td className={`${TD} text-right tabular-nums`}>{qtdTexto(t.quantidade, t.unidade)} {t.unidade.toLowerCase()}</td>
+                <td className={`${TD} text-right tabular-nums`}>{moeda(t.valorUnitario)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <table className="w-full text-sm">
+          <thead><tr>
+            <th className={`${TH} text-center`}>Aberta em</th><th className={`${TH} text-left`}>Mesa ou comanda</th>
+            <th className={`${TH} text-right`}>Itens</th><th className={`${TH} text-right`}>Total</th>
+          </tr></thead>
+          <tbody>
+            {linhas.map((c) => (
+              <tr key={c.id}>
+                <td className={`${TD} text-center tabular-nums`}>{quando(c.abertaEm)}</td>
+                <td className={TD}>{nomeConta(c.tipo)} {c.numero}</td>
+                <td className={`${TD} text-right tabular-nums`}>{c.itens}</td>
+                <td className={`${TD} text-right tabular-nums`}>{moeda(c.total)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </Janela>
   );
 }

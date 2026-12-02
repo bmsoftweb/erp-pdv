@@ -1,7 +1,7 @@
 /** Conferência do Arquivo I contra o leiaute (tamanho e campos). Rode com: npx tsx --env-file=.env server/menuFiscal.check.ts */
 import assert from 'node:assert/strict';
 import { pool } from './db.js';
-import { arquivoI, arquivoII, arquivoIII, documentosXml } from './menuFiscal.js';
+import { arquivoI, arquivoII, arquivoIII, arquivoV, documentosXml } from './menuFiscal.js';
 
 const chave = (tpEmis: string, modelo: string) => `422611085119510001376500100000000${modelo === '55' ? '2' : '1'}`.slice(0, 34).padEnd(34, '0') + tpEmis + '123456789';
 
@@ -9,7 +9,20 @@ const chave = (tpEmis: string, modelo: string) => `42261108511951000137650010000
 let semRe = false;
 let sqlXml = '';
 let semCst = false;
+let semContas = false;
 (pool as any).query = async (sql: string) => {
+  // Arquivo V: Mesa 12 aberta antes da 5; a banana da 5 está contestada (vai no S5 mesmo assim); 1 água veio da Mesa 7
+  if (sql.includes('FROM pdv_contas WHERE'))
+    return [semContas ? [] : [{ id: 16, tipo: 'M', numero: '5', aberta_em: '2026-12-02 14:35:38' }, { id: 20, tipo: 'M', numero: '12', aberta_em: '2026-12-02 14:30:00' }]];
+  if (sql.includes('FROM pdv_contas_itens i'))
+    return [[
+      { id: 21, conta_id: 16, produto_id: 58, codigo_barras: '7896', nome: 'Água com gás 500ml', unidade: 'UN', iat: 'A', quantidade: '1.0000', valor_unitario: '2.5000', origem: 'L' },
+      { id: 22, conta_id: 16, produto_id: 80, codigo_barras: null, nome: 'Banana prata', unidade: 'KG', iat: 'A', quantidade: '0.3550', valor_unitario: '6.9900', origem: 'L', cancelar_em: '2026-12-02 14:40:00', cancelar_motivo: 'x' },
+      { id: 25, conta_id: 20, produto_id: 7, codigo_barras: '7891000100103', nome: 'Café', unidade: 'UN', iat: 'A', quantidade: '2.0000', valor_unitario: '5.0000', origem: 'L' },
+    ]];
+  if (sql.includes('FROM pdv_contas_transferencias'))
+    return [[{ transferido_em: '2026-12-02 14:36:17', quantidade: '1.0000', valor_unitario: '2.5000', origem_tipo: 'M', origem_numero: '7', origem_aberta_em: '2026-12-02 14:35:55',
+      destino_tipo: 'M', destino_numero: '5', produto_id: 58, codigo_barras: '7896', nome: 'Água com gás 500ml', unidade: 'UN' }]];
   if (sql.includes('COALESCE(xml_protocolo, xml)')) return (sqlXml = sql), [[]];
   // Arquivo III (Controle dos DAV) e II (Requisições Externas)
   if (sql.includes('FROM ven_dav_itens_log'))
@@ -138,5 +151,22 @@ assert.equal(w4d.slice(112), '0'.repeat(67));
 // Sem dados no filtro: null, que vira "SEM INFORMACOES" com nroArquivo 0 (Requisito VI, § 8º)
 semRe = true;
 assert.equal(await arquivoII(emit, 1, { situacao: 'recebida' }), null);
+
+// Arquivo V: S1..S6 com o tamanho do leiaute, ordem por abertura e número
+const t5 = (await arquivoV(emit, 1))!;
+assert.deepEqual(tamanhos(t5), ['S1:94', 'S2:94', 'S3:62', 'S4:43', 'S4:43', 'S5:176', 'S5:176', 'S5:176', 'S6:190']);
+const [, , , s4a, s4b, s5a, s5b, s5c, s6] = t5.split('\r\n');
+assert.equal(s4a, 'S4' + '20261202' + '143000' + '12'.padEnd(13) + '00000000001000'); // Mesa 12 abriu antes
+assert.equal(s4b, 'S4' + '20261202' + '143538' + '5'.padEnd(13) + '00000000000498'); // 2,50 + 0,355 × 6,99 (2,48)
+assert.equal(s5a.slice(16, 43), '12'.padEnd(13) + '7891000100103 ');
+assert.equal(s5b.slice(29, 43), '7896'.padEnd(14));
+// banana contestada: código = id, 0,355 kg (4 casas), 6,99 (2 casas)
+assert.equal(s5c.slice(29, 43) + s5c.slice(143), '80'.padEnd(14) + '00000000003550' + 'KG ' + '00000000000699' + '42');
+// S6: data, hora e número da mesa de origem (6.6.3), depois data e hora da transferência
+assert.equal(s6.slice(0, 43), 'S6' + '20261202' + '143555' + '7'.padEnd(13) + '20261202' + '143617');
+assert.ok(s6.endsWith('00000000010000' + 'UN ' + '00000000000250' + '42'));
+for (const l of t5.split('\r\n').slice(0, -1)) assert.ok(/^[\x20-\x7E]+$/.test(l), `${l.slice(0, 2)} fora do ASCII`);
+semContas = true;
+assert.equal(await arquivoV(emit, 1), null); // sem mesa aberta: "SEM INFORMACOES"
 console.log('menu fiscal: ok');
 process.exit(0);

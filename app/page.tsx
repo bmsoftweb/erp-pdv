@@ -1,15 +1,18 @@
 import { useState, useRef, useEffect, KeyboardEvent } from 'react';
-import { ShoppingCart, Search, Plus, Trash2, Printer, CheckCircle, RefreshCw, Database, Menu, ChevronUp, ChevronDown, FileText, X, Package, LogOut, MoreHorizontal, Keyboard, Monitor, Scale, UserRound, Maximize, Minimize } from 'lucide-react';
+import { ShoppingCart, Search, Plus, Trash2, Printer, CheckCircle, RefreshCw, Database, Menu, ChevronUp, ChevronDown, FileText, X, Package, LogOut, MoreHorizontal, Keyboard, Monitor, Scale, UserRound, Maximize, Minimize, Utensils, ChefHat, LayoutGrid } from 'lucide-react';
 import { toast } from 'sonner';
 import { dataHoraSql, dataSql, prazoContingencia } from '@/lib/dataHora';
 import { MEIOS_PAGAMENTO, nomeMeioPagamento, totalDoItem, modeloDoDocumento, digitos, cpfValido, cnpjValido } from '@/lib/fiscal';
 import { imprimirDanfe, erroDe, emContingencia, reimprimirAutorizadas, AGENTE_IMPRESSAO, abrirGaveta } from '@/lib/arquivos';
 import { AvisoErro } from '@/components/AvisoErro';
 import { MenuFiscal, MenuFiscalInacessivel } from '@/components/MenuFiscal';
-import { SoComPaf, usePafUf } from '@/lib/paf';
+import { SoComPaf, usePafUf, useRestaurante } from '@/lib/paf';
+import { Mesas, nomeConta, type Conta } from '@/components/Mesas';
+import { Salao } from '@/components/Salao';
+import { ProducaoDia } from '@/components/ProducaoDia';
 import { useMenuTeclado, ITEM_MENU, NUMERO_MENU } from '@/components/menuTeclado';
 import { tecladoLigado, ligarTeclado, lerDoCaixa } from '@/components/TecladoVirtual';
-import { usePublicarCupom, abrirTelaCliente, fecharTelaCliente, telaClienteLembrada, useCanalCliente, pedirCpfAoCliente, cancelarCpfNoCliente } from '@/lib/telaCliente';
+import { usePublicarCupom, abrirTelaCliente, fecharTelaCliente, telaClienteLembrada, useCanalCliente, pedirCpfAoCliente, cancelarCpfNoCliente, telaCheiaNoCliente } from '@/lib/telaCliente';
 import { NotasPdv } from '@/components/NotasPdv';
 import { PesquisaCategoria } from '@/components/PesquisaCategoria';
 import { CampoIntermediador, Intermediadores, Intermediador } from '@/components/Intermediadores';
@@ -46,12 +49,15 @@ interface CartItem {
   subtotal: number;
   /** Total negociado ou informado (valor total, etiqueta de balança); sem ele vale quantidade × preço */
   valorTotal?: number;
+  /** Item de mesa ou comanda: "Transf. da Mesa xxx" (Requisito XIII, III) e a contestação */
+  obs?: string;
 }
 
 /** Funções chamadas digitando o código no campo do EAN (+ Enter) */
 const CODIGOS = [
   ['00', 'ajuda', 'Tela de ajuda (esta lista)'],
   ['11', 'cpf', 'CPF na nota: o cliente digita na tela dele'],
+  ['12', 'mesas', 'Mesas e comandas (bar e restaurante)'],
   ['15', 'quantidade', 'Informar a quantidade do próximo item (= F3)'],
   ['99', 'fechar', 'Fechar cupom'],
   ['22', 'item', 'Cancelar item'],
@@ -89,6 +95,8 @@ const avisoFalhos = (l: any[]) => `${l.length} venda(s) com a nota emitida e o r
 ${l.map((f) => `• Venda ${f.idApp}: ${f.motivo}`).join('\n')}`;
 /** Sessão expirada, tempo esgotado ou excesso de pedidos: tenta de novo; outro 4xx é definitivo */
 const erroDefinitivo = (status: number) => status >= 400 && status < 500 && ![401, 403, 408, 429].includes(status);
+/** Cupom de mesa ou comanda: os itens são os da conta (Requisito XIII, IV: item de mesa não sai do cupom) */
+const ITEM_DA_CONTA = 'Cupom de mesa ou comanda: lance, transfira ou conteste os itens em Mesas (12).';
 const dataBr = (s: string) => `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
 
 const precoDe = (p: Product) => (typeof p.preco_venda === 'string' ? parseFloat(p.preco_venda) : p.preco_venda);
@@ -188,6 +196,7 @@ export default function POSPage({ usuario, onSair }: { usuario: UsuarioPdv; onSa
   const [isMenuFiscalOpen, setIsMenuFiscalOpen] = useState(false);
   /** UF do PAF-NFC-e da filial: null = não usa, e o Menu Fiscal não existe */
   const pafUf = usePafUf();
+  const restaurante = useRestaurante();
   
   const [confirmDialog, setConfirmDialog] = useState<{isOpen: boolean, message: string, onConfirm: () => void, onCancel: () => void}>({ isOpen: false, message: '', onConfirm: () => {}, onCancel: () => {} });
   
@@ -214,7 +223,12 @@ export default function POSPage({ usuario, onSair }: { usuario: UsuarioPdv; onSa
 
   const [isNfceListOpen, setIsNfceListOpen] = useState(false);
   const [isIntermediadoresOpen, setIsIntermediadoresOpen] = useState(false);
+  const [producaoAberta, setProducaoAberta] = useState(false);
+  const [salaoAberto, setSalaoAberto] = useState(false);
   const [maisAberto, setMaisAberto] = useState(false);
+  const [mesasAbertas, setMesasAbertas] = useState(false);
+  /** Mesa ou comanda em fechamento: os itens vêm dela e o cupom não muda (Requisito XIII, IV) */
+  const [conta, setConta] = useState<{ id: number; numero: string; tipo: string; contestados: boolean } | null>(null);
   /** Código 66 ou botão: menu "Mais" escolhido pelas setas */
   const menuMais = useMenuTeclado(maisAberto, setMaisAberto);
   /** Tela cheia como o F11 (botão ao lado do Sair e item do menu Mais); o Esc também sai */
@@ -225,9 +239,12 @@ export default function POSPage({ usuario, onSair }: { usuario: UsuarioPdv; onSa
     return () => document.removeEventListener('fullscreenchange', mudou);
   }, []);
   // O clique (ou a tecla do número no menu) é o gesto que o navegador exige para a tela cheia
-  const alternarTelaCheia = () =>
-    void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() =>
+  const alternarTelaCheia = () => {
+    const ligar = !document.fullscreenElement;
+    telaCheiaNoCliente(ligar); // a tela do cliente acompanha
+    void (ligar ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() =>
       showErrorToast('O navegador não deixou entrar em tela cheia. Use a tecla F11.'));
+  };
   /** F6: número do item a cancelar (null = janela fechada) */
   const [cancelarItem, setCancelarItem] = useState<string | null>(null);
   /** Código 00: tela de ajuda com os atalhos */
@@ -895,8 +912,13 @@ ${ate} (primeiro dia útil seguinte à emissão, Anexo 11, art. 104, § 1º).`);
       if (funcao === 'livre') return cart.length ? showErrorToast('Caixa Livre só com o cupom vazio.') : setIsStandby(true);
       if (funcao === 'mais') return setMaisAberto(true);
       if (funcao === 'categoria') return setCategoriaAberta(true);
+      if (funcao === 'mesas') return abrirMesas();
       if (pafUf === null) return showErrorToast('Esta filial não usa o PAF-NFC-e: não há Menu Fiscal.');
       return setIsMenuFiscalOpen(true);
+    }
+    if (conta) {
+      setEan('');
+      return showErrorToast(ITEM_DA_CONTA);
     }
 
     setIsLoading(true);
@@ -1043,6 +1065,7 @@ ${ate} (primeiro dia útil seguinte à emissão, Anexo 11, art. 104, § 1º).`);
 
   const addToCart = () => {
     if (!currentProduct) return;
+    if (conta) return showErrorToast(ITEM_DA_CONTA);
     const price = precoItem(currentProduct);
     // Registro pelo valor total: a quantidade sai do total (Requisito VIII, II)
     const informado = Number(valorItem) || 0;
@@ -1076,6 +1099,7 @@ ${ate} (primeiro dia útil seguinte à emissão, Anexo 11, art. 104, § 1º).`);
   const removeFromCart = async (cartId: string) => {
     const n = cart.findIndex((i) => i.cartId === cartId);
     if (n < 0) return;
+    if (conta) return showErrorToast(ITEM_DA_CONTA);
     if (!await askConfirm(`Remover o item ${String(n + 1).padStart(3, '0')} (${cart[n].product.nome}) do cupom?`)) return;
     setCart(prev => prev.filter(item => item.cartId !== cartId));
   };
@@ -1178,11 +1202,38 @@ ${ate} (primeiro dia útil seguinte à emissão, Anexo 11, art. 104, § 1º).`);
     idVendaRef.current = '';
     tefDocRef.current = null;
     setCartaoAMao(false);
+    setConta(null);
+  };
+
+  /** Mesas e comandas (filial de bar/restaurante): só com o cupom vazio */
+  const abrirMesas = () => {
+    if (!restaurante) return showErrorToast('Esta filial não usa mesas nem comandas.');
+    if (cart.length) return showErrorToast('Mesas e comandas só com o cupom vazio.');
+    setMesasAbertas(true);
+  };
+
+  /** "Fechar" na janela de mesas: os itens da conta (ou só os contestados) viram o cupom, que é a tela de emissão */
+  const fecharConta = (c: Conta, contestados: boolean) => {
+    const itens = c.itens.filter((i) => !!i.contestado === contestados);
+    setCart(itens.map((i) => ({
+      cartId: `conta-${i.id}`,
+      product: { id: i.produtoId, nome: i.nome, codigo_barras: '', preco_venda: i.valorUnitario, unidade: i.unidade, iat: i.iat },
+      quantidade: i.quantidade,
+      subtotal: i.valorTotal,
+      valorTotal: i.valorTotal,
+      obs: [i.transferencia, i.contestado && `Contestado: ${i.contestado.motivo}`].filter(Boolean).join(' · '),
+    })));
+    setConta({ id: c.id, numero: c.numero, tipo: c.tipo, contestados });
+    setMesasAbertas(false);
+    setIsStandby(false);
+    setTimeout(() => eanInputRef.current?.focus(), 100);
   };
 
   /** Cancela o cupom; com TEF aprovado, desfaz as transações antes */
   const cancelarCupom = async () => {
-    if (!await askConfirm(temPix
+    if (!await askConfirm(conta && !temTef && !temPix
+      ? `Desistir de fechar a ${nomeConta(conta.tipo).toLowerCase()} ${conta.numero}? Os itens continuam nela.`
+      : temPix
       ? 'Cancelar este cupom? O PIX já recebido NÃO é devolvido sozinho: devolva pelo banco.'
       : temTef
       ? 'Cancelar este cupom? Os pagamentos aprovados no TEF serão desfeitos.'
@@ -1212,6 +1263,8 @@ ${ate} (primeiro dia útil seguinte à emissão, Anexo 11, art. 104, § 1º).`);
     ajusteTotal,
     discriminarAjustes: discriminar,
     ...(interTransacao && { intermediadorTransacaoId: interTransacao }),
+    // Mesa ou comanda: o servidor usa os itens da conta, não os do cupom
+    ...(conta && { conta: { id: conta.id, contestados: conta.contestados } }),
   });
 
   const handleFinalize = async (imprimir: boolean = true) => {
@@ -1251,10 +1304,14 @@ ${ate} (primeiro dia útil seguinte à emissão, Anexo 11, art. 104, § 1º).`);
         setAlerta(`${d.aviso}
 ${avisoPendentes(fila.length)}`);
       } else if (d.aviso) toast.warning(d.aviso);
+      // Itens contestados (Requisito XIII, V): a NFC-e deles é cancelada logo depois; sem gaveta nem DANFE
+      if (d.cancelada) toast.success('NFC-e dos itens contestados cancelada.');
+      if (d.cancelamentoPendente) setAlerta(d.cancelamentoPendente);
+      const contestados = !!conta?.contestados;
       // Dinheiro no pagamento: abre a gaveta (agente de impressão), antes do DANFE para o troco não esperar a impressão
-      if (payments.some((p) => p.tPag === '01')) abrirGaveta();
+      if (!contestados && payments.some((p) => p.tPag === '01')) abrirGaveta();
       // Contingência: 2ª via com "VIA DO ESTABELECIMENTO", guardada pela loja (Anexo 11, art. 104, § 6º)
-      if (imprimir && d.chave) imprimirDanfe(d.chave)
+      if (imprimir && !contestados && d.chave) imprimirDanfe(d.chave)
         .then(() => (emContingencia(d.chave, d.situacao) ? imprimirDanfe(d.chave, 'estabelecimento') : undefined))
         .catch((e) => showErrorToast('Não foi possível imprimir o DANFE.', { description: e.message }));
       if (temTef && sitef && tefDocRef.current) {
@@ -1305,7 +1362,7 @@ ${avisoPendentes(fila.length)}`);
         return; // as demais teclas são da tela de notas (setas e números)
       }
 
-      if (tef || pix || cancelarItem !== null || ajudaAberta || categoriaAberta) return; // a janela aberta trata as teclas
+      if (tef || pix || cancelarItem !== null || ajudaAberta || categoriaAberta || mesasAbertas) return; // a janela aberta trata as teclas
 
       if (isChangeModalOpen) {
         if (e.key === 'Escape') {
@@ -2018,6 +2075,11 @@ ${avisoPendentes(fila.length)}`);
             <div className="flex justify-between items-center mb-3 shrink-0">
               <h2 className="text-base font-bold text-stone-900 flex items-center gap-2">
                 Cupom Fiscal
+                {conta && (
+                  <span className={`text-xs font-semibold py-0.5 px-2 rounded-full border ${conta.contestados ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-blue-50 text-blue-700 border-blue-200'}`}>
+                    {nomeConta(conta.tipo)} {conta.numero}{conta.contestados ? ' · itens contestados (NFC-e cancelada depois)' : ''}
+                  </span>
+                )}
               </h2>
               {cart.length > 0 && (
                 <span className="bg-stone-100 text-stone-600 border border-stone-200 font-semibold text-[11px] py-0.5 px-2 rounded-full">
@@ -2037,8 +2099,8 @@ ${avisoPendentes(fila.length)}`);
                 {cart.map((item, index) => (
                   <div
                     key={item.cartId}
-                    onClick={() => !isCheckoutOpen && setEditandoItem(item.cartId)}
-                    title={isCheckoutOpen ? undefined : 'Alterar valor'}
+                    onClick={() => !isCheckoutOpen && !conta && setEditandoItem(item.cartId)}
+                    title={isCheckoutOpen || conta ? undefined : 'Alterar valor'}
                     data-dica-desc="Desconto ou acréscimo no item, pelo unitário ou pelo total"
                     className={`group flex justify-between items-center px-4 py-3 hover:bg-white/70 transition-colors ${index === cart.length - 1 ? 'bg-amber-200/50 border-l-4 border-l-amber-500' : ''} ${isCheckoutOpen ? '' : 'cursor-pointer'}`}
                   >
@@ -2056,6 +2118,7 @@ ${avisoPendentes(fila.length)}`);
                                 return dif ? <span className={dif < 0 ? 'text-rose-600' : 'text-blue-700'}> · {dif < 0 ? 'desc.' : 'acrésc.'} {formatCurrency(Math.abs(dif))}</span> : null;
                               })()}
                             </p>
+                            {item.obs && <p className="text-xs text-blue-700 mt-0.5 truncate">{item.obs}</p>}
                           </div>
                       </div>
                     </div>
@@ -2063,13 +2126,15 @@ ${avisoPendentes(fila.length)}`);
                       <span className="font-bold text-stone-900 tracking-tight text-xl">
                         {formatCurrency(item.subtotal)}
                       </span>
-                      <button 
+                      {!conta && (
+                      <button
                         onClick={(e) => { e.stopPropagation(); removeFromCart(item.cartId); }}
                         className="text-stone-400 hover:text-rose-600 hover:bg-rose-50 p-2.5 rounded-lg transition-colors cursor-pointer"
                         title="Remover item"
                       >
                         <Trash2 size={20} />
                       </button>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -2122,7 +2187,7 @@ ${avisoPendentes(fila.length)}`);
              </button>
              <button
                onClick={() => setCancelarItem(String(cart.length))}
-               disabled={cart.length === 0 || isCheckoutOpen}
+               disabled={cart.length === 0 || isCheckoutOpen || !!conta}
                className={`${BOTAO} border text-rose-600 border-rose-200 hover:bg-rose-50`}
              >
                 <X size={18} />
@@ -2148,6 +2213,12 @@ ${avisoPendentes(fila.length)}`);
            </div>
            
            <div className="flex flex-wrap gap-2.5 relative">
+             {restaurante && (
+               <button type="button" onClick={abrirMesas} disabled={cart.length > 0} className={BOTAO_SECUNDARIO}>
+                 <Utensils size={16} />
+                 Mesas (12)
+               </button>
+             )}
              {/* Funções de gerência fora da vista do caixa */}
              <div className="relative">
                <button
@@ -2167,6 +2238,8 @@ ${avisoPendentes(fila.length)}`);
                        [RefreshCw, isSyncing ? 'Sincronizando…' : 'Sincronizar produtos', `${localProductsCount} produtos neste caixa`, () => syncProducts(), isSyncing],
                        [FileText, 'Notas emitidas', '', () => setIsNfceListOpen(true), false],
                        [Package, 'Intermediadores', 'Pagamento e transação', () => setIsIntermediadoresOpen(true), false],
+                       [ChefHat, 'Produção do dia', restaurante ? 'Preparados vendidos (NF-e 1.926)' : 'Só em filial de restaurante', () => setProducaoAberta(true), !restaurante],
+                       [LayoutGrid, 'Mesas do salão', restaurante ? 'Cadastro das mesas e áreas' : 'Só em filial de restaurante', () => setSalaoAberto(true), !restaurante],
                        [Monitor, telaClienteLembrada() ? 'Fechar a tela do cliente' : 'Abrir a tela do cliente', 'Cupom e total no segundo monitor', () => (telaClienteLembrada() ? fecharTelaCliente() : void abrirTelaCliente()), false],
                        [Scale, 'Configurar balança', balancaDoCaixa() ? 'Escolher a porta (COM) da balança' : 'Caixa sem balança no cadastro', () =>
                          escolherPorta()
@@ -2193,7 +2266,8 @@ ${avisoPendentes(fila.length)}`);
                          }}
                          className={ITEM_MENU}
                        >
-                         <span className={NUMERO_MENU}>{n + 1}</span>
+                         {/* Atalho só de 1 a 9 (menuTeclado) */}
+                         <span className={NUMERO_MENU}>{n < 9 ? n + 1 : ''}</span>
                          <Icone size={16} className="text-blue-600 shrink-0" />
                          <span className="flex flex-col">
                            {nome}
@@ -2206,6 +2280,15 @@ ${avisoPendentes(fila.length)}`);
                )}
              </div>
              {pafUf !== null && <MenuFiscal aberto={isMenuFiscalOpen} setAberto={setIsMenuFiscalOpen} />}
+             {mesasAbertas && (
+               <Mesas
+                 onFechar={() => {
+                   setMesasAbertas(false);
+                   setTimeout(() => eanInputRef.current?.focus(), 50);
+                 }}
+                 onFecharConta={fecharConta}
+               />
+             )}
              {categoriaAberta && (
                <PesquisaCategoria
                  onFechar={() => {
@@ -2707,6 +2790,8 @@ ${avisoPendentes(fila.length)}`);
       {isIntermediadoresOpen && (
         <Intermediadores onFechar={() => { setIsIntermediadoresOpen(false); carregarIntermediadores(); }} />
       )}
+      {producaoAberta && <ProducaoDia onFechar={() => setProducaoAberta(false)} confirmar={askConfirm} />}
+      {salaoAberto && <Salao onFechar={() => setSalaoAberto(false)} confirmar={askConfirm} />}
 
 {/* Confirm Dialog */}
       {alerta && <AvisoErro tom="alerta" mensagem={alerta} onFechar={() => setAlerta('')} />}

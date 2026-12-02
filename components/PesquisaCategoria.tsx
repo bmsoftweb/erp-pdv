@@ -4,7 +4,7 @@ import { db, type LocalProduct } from '@/lib/localDB';
 import { AvisoMenuFiscal } from './Janela';
 
 /** Categoria marcada para a pesquisa (pdv_pesquisa) com os ids dela e das subcategorias */
-interface Categoria {
+export interface Categoria {
   id: number;
   nome: string;
   ids: number[];
@@ -14,7 +14,7 @@ const CHAVE = 'pdv.categoriasPesquisa';
 const brl = (v: number | string) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 /** Última lista do servidor fica no navegador: sem conexão a pesquisa continua com ela */
-async function carregarCategorias(): Promise<Categoria[]> {
+export async function carregarCategorias(): Promise<Categoria[]> {
   try {
     const r = await fetch('/api/produtos/categorias');
     if (!r.ok) throw new Error();
@@ -35,7 +35,7 @@ async function carregarCategorias(): Promise<Categoria[]> {
 }
 
 /** Foto do bloco; sem foto (ou se não carregar, ex.: sem internet), o ícone de fundo fica à vista */
-const Foto: React.FC<{ src?: string | null }> = ({ src }) => (
+export const Foto: React.FC<{ src?: string | null }> = ({ src }) => (
   <div className="relative w-full aspect-[4/3] bg-stone-100 rounded-md overflow-hidden flex items-center justify-center">
     <ImageOff size={36} className="text-stone-300" />
     {src && <img src={src} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" onError={(e) => (e.currentTarget.style.display = 'none')} />}

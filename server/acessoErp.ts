@@ -111,3 +111,12 @@ export async function pafUf(empresaId: number): Promise<string | null> {
   });
   return e?.paf_uf ? String(e.paf_uf).toUpperCase() : null;
 }
+
+/** Filial de bar/restaurante (sys_empresas.paf_restaurante, script extras/2026-12-02_pdv_contas.sql do erp-pdv): mesas e comandas */
+export async function ehRestaurante(empresaId: number): Promise<boolean> {
+  const [[e]]: any = await pool.query('SELECT paf_restaurante FROM sys_empresas WHERE id = ?', [empresaId]).catch((err: any) => {
+    if (err?.code === 'ER_BAD_FIELD_ERROR') return [[null]]; // antes do script: sem mesas
+    throw err;
+  });
+  return Number(e?.paf_restaurante) === 1;
+}
