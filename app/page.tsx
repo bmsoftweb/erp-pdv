@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, KeyboardEvent } from 'react';
-import { ShoppingCart, Search, Plus, Trash2, Printer, CheckCircle, RefreshCw, Database, Menu, ChevronUp, ChevronDown, FileText, X, Package, LogOut, MoreHorizontal, Keyboard, Monitor, Scale, UserRound } from 'lucide-react';
+import { ShoppingCart, Search, Plus, Trash2, Printer, CheckCircle, RefreshCw, Database, Menu, ChevronUp, ChevronDown, FileText, X, Package, LogOut, MoreHorizontal, Keyboard, Monitor, Scale, UserRound, Maximize, Minimize } from 'lucide-react';
 import { toast } from 'sonner';
 import { dataHoraSql, dataSql, prazoContingencia } from '@/lib/dataHora';
 import { MEIOS_PAGAMENTO, nomeMeioPagamento, totalDoItem, modeloDoDocumento, digitos, cpfValido, cnpjValido } from '@/lib/fiscal';
@@ -2159,6 +2159,10 @@ ${avisoPendentes(fila.length)}`);
                          a.click();
                          toast.info('Abra o BMImpressao.exe baixado neste computador.', { description: 'Ele se instala sozinho, fica perto do relógio e abre com o Windows. Na primeira impressão, libere o PDV na pergunta que aparece.', duration: 15000 });
                        }, false],
+                       // Como o F11: o clique (ou a tecla do número) é o gesto que o navegador exige para a tela cheia
+                       [document.fullscreenElement ? Minimize : Maximize, document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia', 'Como o F11: esconde as barras do navegador', () =>
+                         void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() =>
+                           showErrorToast('O navegador não deixou entrar em tela cheia. Use a tecla F11.')), false],
                      ] as const).map(([Icone, nome, desc, acao, bloqueado], n) => (
                        <button
                          key={nome}

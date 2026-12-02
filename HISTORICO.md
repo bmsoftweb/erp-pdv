@@ -2,6 +2,10 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.22 — 2026-12-02
+
+- Menu Mais da tela do operador: item 8 "Tela cheia" (como o F11), que vira "Sair da tela cheia" quando ligado.
+
 ## 0.1.21 — 2026-12-02
 
 - Tela do cliente com o caixa livre: os mesmos slides da tela do operador rodam na tela inteira, esticados até preencher tudo, com o selo "CAIXA LIVRE" no canto. Sem imagem do dia, continua a tela azul do CAIXA LIVRE.
