@@ -2,6 +2,11 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.41 — 2026-12-03
+
+- Cozinha: no pedido de comanda, a mesa aparece grande em cima e a comanda menor embaixo (a mesa é o destino da entrega).
+- Leitor pela câmera: botão "Trocar câmera" para o celular com mais de uma câmera (a padrão pode ficar fora de foco de perto); a escolhida fica lembrada no aparelho. Pede foco contínuo onde a câmera aceita.
+
 ## 0.1.40 — 2026-12-03
 
 - Garçom: sem o "MENU FISCAL INACESSÍVEL NESTA TELA" (não é a tela do caixa); o "AGUARDE A EMISSÃO DO DOCUMENTO FISCAL" continua (Requisito XIII, § 3º).

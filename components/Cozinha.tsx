@@ -62,8 +62,15 @@ export function Cozinha({ usuario, onSair }: { usuario: UsuarioPdv; onSair: () =
           {pedidos?.map((p) => (
             <section key={p.ids[0]} className="bg-white rounded-xl border border-stone-200 shadow-xs flex flex-col">
               <div className="px-4 py-3 border-b border-stone-200">
-                <p className="text-2xl font-black text-stone-900">{nomeConta(p.tipo)} {p.numero}</p>
-                {p.tipo === 'C' && <p className="text-xl font-bold text-blue-700">{p.mesa ? `Mesa ${p.mesa}` : 'Mesa não informada'}</p>}
+                {/* A mesa é o destino da entrega: em destaque; a comanda vem menor embaixo */}
+                {p.tipo === 'C' ? (
+                  <>
+                    <p className={p.mesa ? 'text-3xl font-black text-stone-900' : 'text-lg font-bold text-stone-400'}>{p.mesa ? `Mesa ${p.mesa}` : 'Mesa não informada'}</p>
+                    <p className="text-lg font-bold text-blue-700">Comanda {p.numero}</p>
+                  </>
+                ) : (
+                  <p className="text-3xl font-black text-stone-900">{nomeConta(p.tipo)} {p.numero}</p>
+                )}
                 <p className="text-sm text-stone-500">Garçom: {p.garcom}</p>
               </div>
               <ul className="px-4 py-3 space-y-1.5 flex-1">
