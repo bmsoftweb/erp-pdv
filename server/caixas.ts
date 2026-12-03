@@ -36,6 +36,8 @@ const resumo = (c: any) => ({
   login: (c.login as string) || null,
   /** Tela touch (pdv_caixas.teclado_virtual, extras/2026-11-21_pdv_caixas_teclado.sql); null antes de a coluna existir */
   tecladoVirtual: c.teclado_virtual == null ? null : Number(c.teclado_virtual) === 1,
+  /** À esquerda da tela de venda (pdv_caixas.painel_venda, cadastro no PDV - Admin): teclado numérico ou vitrine */
+  tecladoNumerico: c.painel_venda === 'N',
   /** Balança (pdv_caixas.balanca*, extras/2026-11-21_pdv_caixas_balanca.sql); null = caixa sem balança */
   balanca: Number(c.balanca) === 1 ? { velocidade: Number(c.balanca_velocidade) || 2400, formato: String(c.balanca_formato || '8N1') } : null,
 });

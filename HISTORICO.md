@@ -2,6 +2,15 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.28 — 2026-12-03
+
+Depende do PDV - Admin com a coluna `pdv_caixas.painel_venda` (`erp-pdv-admin/extras/2026-12-03_pdv_caixas_painel.sql`); sem ela, a vitrine continua como antes.
+
+- Fechamento do caixa impresso (40 colunas): vendas por forma de pagamento, dinheiro na gaveta (troco inicial, vendas em dinheiro, suprimentos, sangrias, esperado, contado e diferença), movimentos, observação e assinatura. Sai sozinho ao fechar; "Imprimir de novo" na tela do resultado.
+- Tela de venda por caixa (cadastro no PDV - Admin): vitrine de imagens ou teclado numérico grande à esquerda (dígitos, apagar, limpar, Qtd = F3 e Enter).
+- Mesas: Mapa do salão e Atualizar no rodapé, à esquerda, com ícones maiores; o Enter da janela não aciona esses botões.
+- Pré-conta das mesas impressa pela mesma rotina do fechamento (agente ou navegador).
+
 ## 0.1.27 — 2026-12-03
 
 Script em `extras/` (com reversão): `2026-12-03_pdv_caixa_movimentos.sql` (rodar antes de usar esta versão: sem a tabela o caixa não abre).

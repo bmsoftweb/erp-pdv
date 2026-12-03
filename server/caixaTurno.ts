@@ -105,8 +105,11 @@ export function createCaixaTurnoRouter() {
     const emit = await emitenteDe(Number(s.userId), c.empresa);
     const resumo = await resumoDo(c.empresa, c.caixa, emit.id, aberto(c.abertura));
     const contado = valorDe(req.body?.contado, true);
-    await gravar(c, 'F', contado, String(req.body?.motivo ?? '').trim(), resumo.esperado);
-    return { ...resumo, contado, diferenca: centavos(contado - resumo.esperado) };
+    const observacao = String(req.body?.motivo ?? '').trim();
+    await gravar(c, 'F', contado, observacao, resumo.esperado);
+    // Cabeçalho do relatório impresso do fechamento
+    return { ...resumo, contado, diferenca: centavos(contado - resumo.esperado), observacao,
+      fechadoEm: dataHoraSql(), caixa: s.caixaNumero ?? c.caixa, operador: String(s.userName ?? '') };
   }));
 
   return r;

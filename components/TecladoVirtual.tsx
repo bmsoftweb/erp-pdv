@@ -14,6 +14,9 @@ import { ArrowDown, ArrowUp, CornerDownLeft, Delete, Keyboard, ChevronDown, X } 
 const CHAVE_SESSAO = 'pdv_teclado_virtual';
 /** Do cadastro do caixa (pdv_caixas.teclado_virtual), guardada para abrir certo mesmo sem conexão */
 const CHAVE_CAIXA = 'pdv_teclado_caixa';
+/** Teclado numérico no lugar da vitrine (pdv_caixas.painel_venda), guardado como o teclado do caixa */
+const CHAVE_NUMERICO = 'pdv_teclado_numerico';
+export const tecladoNumericoNaVenda = () => ler(() => localStorage, CHAVE_NUMERICO) === '1';
 /** Disparado quando liga/desliga (menu, X do teclado, cadastro do caixa) */
 export const EVENTO_TECLADO = 'pdv:teclado-virtual';
 const EVENTO = EVENTO_TECLADO;
@@ -51,9 +54,10 @@ export function lerDoCaixa() {
     .then((r) => (r.ok ? r.json() : null))
     .then((d) => {
       const v = d?.caixa?.tecladoVirtual;
-      if (typeof v !== 'boolean') return;
+      const numerico = d?.caixa?.tecladoNumerico;
       try {
-        localStorage.setItem(CHAVE_CAIXA, v ? '1' : '0');
+        if (typeof v === 'boolean') localStorage.setItem(CHAVE_CAIXA, v ? '1' : '0');
+        if (typeof numerico === 'boolean') localStorage.setItem(CHAVE_NUMERICO, numerico ? '1' : '0');
       } catch {
         /* vale a detecção */
       }
@@ -112,7 +116,7 @@ function selecao(c: Campo): [number, number] {
 }
 
 /** Uma tecla: keydown no foco; sem tratamento, o efeito padrão */
-function teclar(tecla: string) {
+export function teclar(tecla: string) {
   const alvo = (document.activeElement as HTMLElement | null) ?? document.body;
   const ev = new KeyboardEvent('keydown', { key: tecla, bubbles: true, cancelable: true });
   alvo.dispatchEvent(ev);
@@ -137,6 +141,42 @@ const NUMEROS = ['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '00', ','];
 
 const TECLA = 'h-11 rounded-lg bg-white border border-stone-300 shadow-xs text-lg font-semibold text-stone-800 active:bg-blue-100 active:border-blue-400 flex items-center justify-center cursor-pointer select-none touch-manipulation';
 const TECLA_FUNCAO = `${TECLA} !bg-stone-100 text-sm`;
+
+/**
+ * Teclado numérico fixo na tela do caixa (no lugar da vitrine): as teclas valem no campo com foco, como o teclado
+ * virtual; sem campo com foco, vão para o `padrao` (o EAN). Qtd = F3.
+ */
+export function TecladoNumerico({ padrao, className = '' }: { padrao: () => HTMLElement | null; className?: string }) {
+  const K = 'rounded-xl bg-white border border-stone-300 shadow-xs text-3xl font-bold text-stone-800 active:bg-blue-100 active:border-blue-400 flex items-center justify-center gap-2 cursor-pointer select-none touch-manipulation';
+  const F = `${K} !bg-stone-100 !text-base`;
+  const apertar = (acao: () => void) => {
+    if (!campoDe(document.activeElement)) padrao()?.focus();
+    acao();
+  };
+  const limpar = () => {
+    const c = campoDe(document.activeElement);
+    if (!c) return;
+    c.select();
+    teclar('Backspace');
+  };
+  const tecla = (rotulo: React.ReactNode, acao: () => void, classe = K, titulo?: string) => (
+    <button type="button" tabIndex={-1} title={titulo} className={classe}
+      onMouseDown={(e) => e.preventDefault()}
+      onPointerDown={(e) => (e.preventDefault(), apertar(acao))}>
+      {rotulo}
+    </button>
+  );
+  const n = (d: string) => tecla(d, () => teclar(d));
+  return (
+    <div className={`grid grid-cols-4 grid-rows-4 gap-2 ${className}`}>
+      {n('7')}{n('8')}{n('9')}{tecla(<Delete size={30} />, () => teclar('Backspace'), F, 'Apagar')}
+      {n('4')}{n('5')}{n('6')}{tecla('Qtd', () => teclar('F3'), F, 'Quantidade do próximo item (F3)')}
+      {n('1')}{n('2')}{n('3')}
+      {tecla(<><CornerDownLeft size={26} /> Enter</>, () => teclar('Enter'), `${K} row-span-2 !bg-blue-600 !text-white !border-blue-600 active:!bg-blue-700 !text-xl`, 'Confirmar')}
+      {tecla('Limpar', limpar, F, 'Apaga o campo inteiro')}{n('0')}{n('00')}
+    </div>
+  );
+}
 
 export function TecladoVirtual() {
   const [ligado, setLigado] = useState(tecladoLigado);

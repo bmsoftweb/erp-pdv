@@ -52,6 +52,13 @@ export async function peloAgente(corpo: Blob, tipo: 'application/pdf' | 'text/pl
   }
 }
 
+/** Relatório em texto (40 colunas) pelo agente; sem ele, pelo navegador */
+export async function imprimirTexto(texto: string) {
+  if (await peloAgente(new Blob([texto]), 'text/plain; charset=utf-8')) return;
+  const esc = texto.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  await imprimirNoFrame({ html: `<style>@page{margin:4mm}pre{font:12px monospace;margin:0}</style><pre>${esc}</pre>` });
+}
+
 /** Gaveta de dinheiro pelo agente (só abre se estiver ligada nele); sem agente, nada acontece */
 export function abrirGaveta() {
   fetch('http://127.0.0.1:17890/gaveta', { method: 'POST' }).catch(() => {});

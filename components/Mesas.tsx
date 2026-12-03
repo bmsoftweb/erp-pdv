@@ -6,7 +6,7 @@ import { INPUT_CLASS, LABEL_CLASS } from './campos';
 import { AvisoErro } from './AvisoErro';
 import { ConfirmDialog } from './ConfirmDialog';
 import { NumberField } from './NumberField';
-import { erroDe, imprimirNoFrame, peloAgente } from '@/lib/arquivos';
+import { erroDe, imprimirTexto } from '@/lib/arquivos';
 import { buscarProdutos, db, porKg, type LocalProduct } from '@/lib/localDB';
 import { carregarCategorias, Foto, type Categoria } from './PesquisaCategoria';
 
@@ -93,10 +93,7 @@ export function textoPreConta(c: Conta, agora: string) {
 async function imprimirPreConta(c: Conta) {
   const d = new Date();
   const p = (n: number) => String(n).padStart(2, '0');
-  const texto = textoPreConta(c, `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`);
-  if (await peloAgente(new Blob([texto]), 'text/plain; charset=utf-8')) return;
-  const esc = texto.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  await imprimirNoFrame({ html: `<style>@page{margin:4mm}pre{font:12px monospace;margin:0}</style><pre>${esc}</pre>` });
+  await imprimirTexto(textoPreConta(c, `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`));
 }
 
 export function Mesas({ onFechar, onFecharConta }: { onFechar: () => void; onFecharConta?: (c: Conta, contestados: boolean) => void }) {
@@ -187,6 +184,13 @@ export function Mesas({ onFechar, onFecharConta }: { onFechar: () => void; onFec
       largura="max-w-5xl"
       rodape={
         <>
+          {/* Bem à esquerda do rodapé, na altura dos botões (data-auxiliar: o Enter da janela não os aperta) */}
+          <span className="mr-auto flex gap-2.5">
+            {salao.length > 0 && (
+              <button type="button" data-auxiliar className={`${BOTAO_SECUNDARIO} px-3!`} title="Mapa do salão" onClick={() => (setConta(null), setLivre(null))}><LayoutGrid size={20} /></button>
+            )}
+            <button type="button" data-auxiliar className={`${BOTAO_SECUNDARIO} px-3!`} title="Atualizar" onClick={() => void listar()}><RefreshCw size={20} /></button>
+          </span>
           <button type="button" className={BOTAO_SECUNDARIO} onClick={onFechar}>Sair (Esc)</button>
           {atual && <button type="button" className={BOTAO_SECUNDARIO} onClick={() => setTela('lancar')}><Plus size={16} /> Lançar item</button>}
           {conta && <button type="button" className={BOTAO_SECUNDARIO} onClick={() => { setItem(null); setTela('transferir'); }}><ArrowRightLeft size={16} /> Transferir {nomeConta(conta.tipo).toLowerCase()}</button>}
@@ -239,15 +243,7 @@ export function Mesas({ onFechar, onFecharConta }: { onFechar: () => void; onFec
               <option value="C">Comanda</option>
             </select>
           </div>
-          <div className="flex items-center justify-between mt-1">
-            <span className="text-xs font-semibold text-stone-500">Abertas ({abertas.length})</span>
-            <span>
-              {salao.length > 0 && (
-                <button type="button" className={`${ICONE} text-stone-500 hover:bg-stone-100`} title="Mapa do salão" onClick={() => (setConta(null), setLivre(null))}><LayoutGrid size={14} /></button>
-              )}
-              <button type="button" className={`${ICONE} text-stone-500 hover:bg-stone-100`} title="Atualizar" onClick={() => void listar()}><RefreshCw size={14} /></button>
-            </span>
-          </div>
+          <span className="mt-1 text-xs font-semibold text-stone-500">Abertas ({abertas.length})</span>
           <div className="flex-1 overflow-y-auto -mr-2 pr-2 space-y-1.5 max-h-[30vh] sm:max-h-[50vh]">
             {abertas.map((a) => (
               <button

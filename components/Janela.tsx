@@ -67,7 +67,8 @@ export function Janela({ titulo, onFechar, children, largura = 'max-w-lg', rodap
 
   /** Botão principal: o último do rodapé, quando há mais de um (só "Fechar" não confirma nada) */
   const principal = () => {
-    const botoes = [...(rodapeRef.current?.querySelectorAll('button') ?? [])];
+    // data-auxiliar: botão de apoio no rodapé (ex.: Atualizar), que não conta como principal
+    const botoes = [...(rodapeRef.current?.querySelectorAll('button:not([data-auxiliar])') ?? [])] as HTMLButtonElement[];
     return botoes.length > 1 ? botoes[botoes.length - 1] : undefined;
   };
 

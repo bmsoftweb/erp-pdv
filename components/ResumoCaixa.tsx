@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowDownToLine, ArrowUpFromLine, Lock, RefreshCw, Unlock, Wallet, type LucideIcon } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpFromLine, Lock, Printer, RefreshCw, Unlock, Wallet, type LucideIcon } from 'lucide-react';
 import { Janela, BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from './Janela';
 import { INPUT_CLASS, LABEL_CLASS } from './campos';
 import { NumberField } from './NumberField';
 import { AvisoErro } from './AvisoErro';
 import { api, moeda } from './Mesas';
 import { nomeMeioPagamento } from '@/lib/fiscal';
+import { imprimirTexto } from '@/lib/arquivos';
 
 interface Soma { vendas: number; valor: number }
 interface Movimento { tipo: 'U' | 'S'; valor: number; motivo: string; criado_em: string }
@@ -19,9 +20,60 @@ interface Turno {
   esperado: number;
 }
 type Modo = 'ver' | 'U' | 'S' | 'F';
+/** Resposta do POST /api/caixa/fechar */
+export interface Fechamento extends Turno {
+  abertura: { troco: number; em: string };
+  contado: number;
+  diferenca: number;
+  observacao: string;
+  fechadoEm: string;
+  caixa: number;
+  operador: string;
+}
 
 const vendasTexto = (n: number) => `${n} ${n === 1 ? 'venda' : 'vendas'}`;
 const dataHora = (s: string) => `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)} ${s.slice(11, 16)}`;
+
+/** Relatório do fechamento em 40 colunas (bobina), como a pré-conta e os comprovantes do TEF */
+export function textoFechamento(f: Fechamento) {
+  const L = 40;
+  const centro = (t: string) => t.padStart(Math.floor((L + t.length) / 2)).padEnd(L);
+  const linha = (e: string, d: string) => `${e.slice(0, L - d.length - 1).padEnd(L - d.length)}${d}`;
+  const num = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const traco = '-'.repeat(L);
+  const dinheiro = f.formas.find((x) => x.tPag === '01')?.valor ?? 0;
+  const obs = f.observacao ? `Obs.: ${f.observacao}` : '';
+  return [
+    centro('FECHAMENTO DE CAIXA'),
+    traco,
+    `Caixa ${f.caixa}`,
+    `Operador: ${f.operador}`.slice(0, L),
+    linha('Abertura', dataHora(f.abertura.em)),
+    linha('Fechamento', dataHora(f.fechadoEm)),
+    traco,
+    'VENDAS POR FORMA DE PAGAMENTO',
+    ...(f.formas.length ? f.formas.map((x) => linha(`${nomeMeioPagamento(x.tPag)} (${x.vendas})`, num(x.valor))) : ['Nenhuma venda']),
+    linha(`TOTAL (${vendasTexto(f.total.vendas)})`, `R$ ${num(f.total.valor)}`),
+    traco,
+    'DINHEIRO NA GAVETA',
+    linha('Troco inicial', num(f.abertura.troco)),
+    linha('Vendas em dinheiro (sem troco)', num(dinheiro)),
+    linha('Suprimentos', `+ ${num(f.suprimentos)}`),
+    linha('Sangrias', `- ${num(f.sangrias)}`),
+    linha('Esperado', `R$ ${num(f.esperado)}`),
+    linha('Contado', `R$ ${num(f.contado)}`),
+    linha('Diferença', f.diferenca === 0 ? 'CONFERE' : `${f.diferenca > 0 ? 'SOBRA' : 'FALTA'} R$ ${num(Math.abs(f.diferenca))}`),
+    ...(f.movimentos.length ? [traco, 'SUPRIMENTOS E SANGRIAS', ...f.movimentos.map((m) =>
+      linha(`${m.criado_em.slice(11, 16)} ${m.tipo === 'S' ? 'Sangria' : 'Suprim.'} ${m.motivo}`, num(m.valor)))] : []),
+    // Observação quebrada entre palavras (palavra maior que a linha é cortada)
+    ...(obs ? [traco, ...(obs.match(/\S.{0,39}(?=\s|$)|\S{40}/g) ?? [])] : []),
+    traco,
+    '', '', '',
+    centro('_'.repeat(30)),
+    centro('Assinatura do operador'),
+    '', '', '',
+  ].join('\n');
+}
 /** Botões do rodapé no tamanho do dedo (monitor touch) */
 const GRANDE = 'h-12 px-5 text-sm!';
 const NOME: Record<Exclude<Modo, 'ver'>, string> = { U: 'Suprimento', S: 'Sangria', F: 'Fechar caixa' };
@@ -41,7 +93,7 @@ export function ResumoCaixa({ onFechar, icones, confirmar }: {
   const [valor, setValor] = useState('');
   const [motivo, setMotivo] = useState('');
   const [salvando, setSalvando] = useState(false);
-  const [fechamento, setFechamento] = useState<{ contado: number; esperado: number; diferenca: number } | null>(null);
+  const [fechamento, setFechamento] = useState<Fechamento | null>(null);
   const [erro, setErro] = useState('');
   const campo = useRef<HTMLInputElement | null>(null);
 
@@ -80,11 +132,13 @@ export function ResumoCaixa({ onFechar, icones, confirmar }: {
   });
   const fechar = () => enviar(async () => {
     if (!(await confirmar(`Fechar o caixa com ${moeda(Number(valor || 0))} contados na gaveta? Depois só abrindo de novo.`))) return;
-    const r = await api('/api/caixa/fechar', { contado: Number(valor || 0), motivo });
+    const r: Fechamento = await api('/api/caixa/fechar', { contado: Number(valor || 0), motivo });
     setFechamento(r);
     setTurno({ ...turno!, abertura: null });
     setModo('ver');
+    imprimir(r);
   });
+  const imprimir = (f: Fechamento) => imprimirTexto(textoFechamento(f)).catch((e) => setErro(`Não foi possível imprimir o fechamento: ${e?.message || e}`));
 
   const diferenca = turno ? Math.round((Number(valor || 0) - turno.esperado) * 100) / 100 : 0;
   const Diferenca = ({ v }: { v: number }) => (
@@ -98,7 +152,9 @@ export function ResumoCaixa({ onFechar, icones, confirmar }: {
   ) : !aberto ? (
     <>
       <button type="button" className={`${BOTAO_SECUNDARIO} ${GRANDE}`} onClick={sair}>Voltar</button>
-      {!fechamento && <button type="button" className={`${BOTAO_PRIMARIO} ${GRANDE}`} disabled={salvando} onClick={abrir}><Unlock size={18} /> Abrir caixa</button>}
+      {fechamento
+        ? <button type="button" className={`${BOTAO_PRIMARIO} ${GRANDE}`} onClick={() => imprimir(fechamento)}><Printer size={18} /> Imprimir de novo</button>
+        : <button type="button" className={`${BOTAO_PRIMARIO} ${GRANDE}`} disabled={salvando} onClick={abrir}><Unlock size={18} /> Abrir caixa</button>}
     </>
   ) : modo === 'ver' ? (
     <>

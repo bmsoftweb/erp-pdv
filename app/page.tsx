@@ -12,7 +12,7 @@ import { Salao } from '@/components/Salao';
 import { ProducaoDia } from '@/components/ProducaoDia';
 import { ResumoCaixa } from '@/components/ResumoCaixa';
 import { useMenuTeclado, ITEM_MENU, NUMERO_MENU } from '@/components/menuTeclado';
-import { tecladoLigado, ligarTeclado, lerDoCaixa } from '@/components/TecladoVirtual';
+import { tecladoLigado, ligarTeclado, lerDoCaixa, TecladoNumerico, tecladoNumericoNaVenda, EVENTO_TECLADO } from '@/components/TecladoVirtual';
 import { usePublicarCupom, abrirTelaCliente, fecharTelaCliente, telaClienteLembrada, useCanalCliente, pedirCpfAoCliente, cancelarCpfNoCliente, telaCheiaNoCliente } from '@/lib/telaCliente';
 import { NotasPdv } from '@/components/NotasPdv';
 import { PesquisaCategoria } from '@/components/PesquisaCategoria';
@@ -318,6 +318,13 @@ export default function POSPage({ usuario, onSair }: { usuario: UsuarioPdv; onSa
   /** Cobrança PIX em andamento (janela aberta) */
   const [pix, setPix] = useState<{ valor: number } | null>(null);
   const [changeAmount, setChangeAmount] = useState(0);
+  /** Teclado numérico no lugar da vitrine (cadastro do caixa), relido quando o caixa-local responde */
+  const [numericoNaVenda, setNumericoNaVenda] = useState(tecladoNumericoNaVenda);
+  useEffect(() => {
+    const mudou = () => setNumericoNaVenda(tecladoNumericoNaVenda());
+    window.addEventListener(EVENTO_TECLADO, mudou);
+    return () => window.removeEventListener(EVENTO_TECLADO, mudou);
+  }, []);
   /** Troco da venda concluída: fica na tela até o operador teclar ou tocar (depois, caixa livre) */
   const [trocoFinal, setTrocoFinal] = useState<number | null>(null);
   const [isPrintSelected, setIsPrintSelected] = useState(true);
@@ -2262,8 +2269,8 @@ ${avisoPendentes(fila.length)}`);
                   })()}
               </div>
 
-            {/* Promoções e datas comemorativas (BM-Master → Imagens do PDV) */}
-            <Vitrine />
+            {/* Promoções (BM-Master → Imagens do PDV) ou, pelo cadastro do caixa no PDV - Admin, teclado numérico grande (touch) */}
+            {numericoNaVenda ? <TecladoNumerico padrao={() => eanInputRef.current} className="mt-4 flex-1 min-h-[260px]" /> : <Vitrine />}
          </div>
 
          {/* Right Side: Receipt List */}
