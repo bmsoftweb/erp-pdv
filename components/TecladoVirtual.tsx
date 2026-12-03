@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, CornerDownLeft, Delete, Keyboard, ChevronDown, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, CornerDownLeft, Delete, Keyboard, ChevronDown, GripHorizontal, X } from 'lucide-react';
 
 /**
  * Teclado virtual para telas touch sem teclado físico. Montado uma vez na raiz (como a Dica).
@@ -8,6 +8,7 @@ import { ArrowDown, ArrowUp, CornerDownLeft, Delete, Keyboard, ChevronDown, X } 
  * que passa de campo, o Esc que fecha, os números dos menus e das confirmações funcionam igual); se ninguém
  * tratou (preventDefault), faz o efeito padrão: insere o caractere, apaga, ou envia o formulário no Enter.
  * As teclas não tiram o foco do campo. Campo numérico mostra só o teclado numérico.
+ * Flutua por cima de tudo (diálogos inclusive) e é arrastado pela barra de cima; a posição fica no navegador.
  */
 
 /** Escolha à mão (menu "Mais", login): vale até fechar o navegador */
@@ -136,6 +137,25 @@ export function teclar(tecla: string) {
   }
 }
 
+/** Onde o operador deixou o teclado (canto superior esquerdo, em px); sem ela, embaixo no meio */
+const CHAVE_POSICAO = 'pdv_teclado_posicao';
+/** Só números (N) ou alfanumérico (A), escolhido na barra do teclado */
+const CHAVE_MODO = 'pdv_teclado_modo';
+type Posicao = { x: number; y: number };
+const lerPosicao = (): Posicao | null => {
+  try {
+    const p = JSON.parse(localStorage.getItem(CHAVE_POSICAO) ?? 'null');
+    return Number.isFinite(p?.x) && Number.isFinite(p?.y) ? p : null;
+  } catch {
+    return null;
+  }
+};
+/** Mantém o teclado inteiro dentro da janela */
+const dentro = (x: number, y: number, el: HTMLElement): Posicao => ({
+  x: Math.round(Math.max(0, Math.min(x, innerWidth - el.offsetWidth))),
+  y: Math.round(Math.max(0, Math.min(y, innerHeight - el.offsetHeight))),
+});
+
 const LETRAS = ['qwertyuiop', 'asdfghjklç', 'zxcvbnm,.-'];
 const NUMEROS = ['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '00', ','];
 
@@ -183,6 +203,9 @@ export function TecladoVirtual() {
   const [recolhido, setRecolhido] = useState(false);
   const [campo, setCampo] = useState<Campo | null>(() => campoDe(document.activeElement));
   const [maiusculas, setMaiusculas] = useState(true);
+  const [pos, setPos] = useState(lerPosicao);
+  // Escolha do operador (N só números, A alfanumérico); sem ela, segue o campo (numérico mostra só números)
+  const [modo, setModo] = useState(() => ler(() => localStorage, CHAVE_MODO));
   const caixa = useRef<HTMLDivElement>(null);
   const aberto = ligado && !recolhido;
 
@@ -215,23 +238,49 @@ export function TecladoVirtual() {
     };
   }, [aberto]);
 
-  // Reserva o espaço do teclado: a tela e os diálogos (fixed inset-0) terminam em cima dele
+  // Janela menor ou teclado mais largo (campo de texto depois do numérico): puxa de volta para dentro da tela
   useLayoutEffect(() => {
-    const raiz = document.documentElement;
     const el = caixa.current;
-    if (!aberto || !el) {
-      raiz.style.setProperty('--teclado', '0px');
-      return;
-    }
-    const medir = () => raiz.style.setProperty('--teclado', `${el.offsetHeight}px`);
-    medir();
-    const obs = new ResizeObserver(medir);
+    if (!aberto || !el) return;
+    const ajustar = () => setPos((p) => {
+      if (!p) return p;
+      const q = dentro(p.x, p.y, el);
+      return q.x === p.x && q.y === p.y ? p : q;
+    });
+    ajustar();
+    const obs = new ResizeObserver(ajustar);
     obs.observe(el);
+    addEventListener('resize', ajustar);
     return () => {
       obs.disconnect();
-      raiz.style.setProperty('--teclado', '0px');
+      removeEventListener('resize', ajustar);
     };
   }, [aberto]);
+
+  // Arrasta pela barra de cima (mouse ou dedo); grava ao soltar
+  const arrastar = (e: React.PointerEvent) => {
+    const el = caixa.current;
+    if (!el) return;
+    e.preventDefault();
+    const r = el.getBoundingClientRect();
+    const dx = e.clientX - r.left;
+    const dy = e.clientY - r.top;
+    let ultima = dentro(r.left, r.top, el);
+    const mover = (m: PointerEvent) => setPos((ultima = dentro(m.clientX - dx, m.clientY - dy, el)));
+    const soltar = () => {
+      removeEventListener('pointermove', mover);
+      removeEventListener('pointerup', soltar);
+      removeEventListener('pointercancel', soltar);
+      try {
+        localStorage.setItem(CHAVE_POSICAO, JSON.stringify(ultima));
+      } catch {
+        /* sem armazenamento: volta para baixo na próxima vez */
+      }
+    };
+    addEventListener('pointermove', mover);
+    addEventListener('pointerup', soltar);
+    addEventListener('pointercancel', soltar);
+  };
 
   if (!ligado) return null;
 
@@ -260,14 +309,39 @@ export function TecladoVirtual() {
     );
   }
 
-  const soNumeros = numerico(campo);
-  const recolher = (classe: string) =>
-    tecla(<><ChevronDown size={18} /> <span className="text-xs">Recolher</span></>, () => setRecolhido(true), `${TECLA_FUNCAO} gap-1 ${classe}`, 'Esconder o teclado virtual');
+  const soNumeros = modo ? modo === 'N' : numerico(campo);
+  const trocarModo = () => {
+    const novo = soNumeros ? 'A' : 'N';
+    setModo(novo);
+    try {
+      localStorage.setItem(CHAVE_MODO, novo);
+    } catch {
+      /* sem armazenamento: vale até recarregar */
+    }
+  };
   return (
-    <div ref={caixa} className="fixed inset-x-0 bottom-0 z-[350] bg-stone-200/95 backdrop-blur-xs border-t border-stone-300 p-1.5 select-none">
+    <div
+      ref={caixa}
+      style={pos ? { left: pos.x, top: pos.y } : undefined}
+      className={`fixed z-[350] max-w-[calc(100vw-1rem)] rounded-xl bg-stone-200/95 backdrop-blur-xs border border-stone-300 shadow-2xl px-1.5 pb-1.5 select-none ${pos ? '' : 'bottom-2 left-1/2 -translate-x-1/2'}`}
+      onMouseDown={(e) => e.preventDefault()}
+    >
+      <div className="flex h-12 items-center gap-1.5 py-1.5">
+        {tecla(soNumeros ? 'Alfanumérico' : 'Só números', trocarModo, `${TECLA_FUNCAO} !h-9 px-3 shrink-0`, soNumeros ? 'Mostrar letras e números' : 'Mostrar só o teclado numérico')}
+        <div
+          className="flex h-full flex-1 items-center justify-center text-stone-400 cursor-grab active:cursor-grabbing touch-none"
+          title="Arraste para mover o teclado"
+          onPointerDown={arrastar}
+        >
+          <GripHorizontal size={20} />
+        </div>
+        {tecla(<><ChevronDown size={18} /> Recolher</>, () => setRecolhido(true), `${TECLA_FUNCAO} !h-9 px-3 gap-1 shrink-0`, 'Esconder o teclado virtual')}
+        {/* Desliga como o menu "Mais" (vale até fechar o navegador) */}
+        {tecla(<X size={20} />, () => ligarTeclado(false), `${TECLA_FUNCAO} !h-9 w-11 shrink-0 text-stone-500 active:!bg-red-100 active:!border-red-400 active:text-red-700`, 'Fechar o teclado virtual')}
+      </div>
       <div className="flex gap-3 justify-center">
         {!soNumeros && (
-          <div className="flex flex-col gap-1 flex-1 max-w-3xl">
+          <div className="flex flex-col gap-1 w-[40rem] min-w-0 shrink">
             {LETRAS.map((linha, i) => (
               <div key={linha} className="flex gap-1">
                 {i === 2 && tecla(maiusculas ? 'ABC' : 'abc', () => setMaiusculas(!maiusculas), `${TECLA_FUNCAO} flex-[1.5] ${maiusculas ? '!bg-blue-100 text-blue-700' : ''}`, 'Maiúsculas / minúsculas')}
@@ -283,7 +357,6 @@ export function TecladoVirtual() {
               {tecla('espaço', () => teclar(' '), `${TECLA_FUNCAO} flex-[6]`)}
               {tecla('*', () => teclar('*'), `${TECLA} flex-1`)}
               {tecla('+', () => teclar('+'), `${TECLA} flex-1`)}
-              {recolher('flex-[1.5]')}
             </div>
           </div>
         )}
@@ -303,10 +376,6 @@ export function TecladoVirtual() {
             </React.Fragment>
           ))}
         </div>
-        {/* Só o numérico (sem a linha de letras): o Recolher vira uma coluna ao lado */}
-        {soNumeros && recolher('!h-auto flex-col w-20 shrink-0')}
-        {/* Desliga como o menu "Mais" (vale até fechar o navegador) */}
-        {tecla(<X size={20} />, () => ligarTeclado(false), `${TECLA_FUNCAO} w-11 shrink-0 text-stone-500 active:!bg-red-100 active:!border-red-400 active:text-red-700`, 'Fechar o teclado virtual')}
       </div>
     </div>
   );

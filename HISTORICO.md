@@ -2,6 +2,11 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.29 — 2026-12-03
+
+- Teclado virtual flutuante, por cima de tudo (diálogos inclusive): arrasta pela barra de cima, com o mouse ou o dedo, e não sai da tela; a posição fica gravada no navegador. A tela não encolhe mais para caber o teclado.
+- Barra de cima do teclado, alta para o toque: "Só números" / "Alfanumérico" (escolha gravada no navegador; sem ela, segue o campo), Recolher e fechar (X).
+
 ## 0.1.28 — 2026-12-03
 
 Depende do PDV - Admin com a coluna `pdv_caixas.painel_venda` (`erp-pdv-admin/extras/2026-12-03_pdv_caixas_painel.sql`); sem ela, a vitrine continua como antes.

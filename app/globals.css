@@ -13,12 +13,6 @@ html {
 }
 body {
   @apply bg-stone-100 text-stone-800;
-  /* Teclado virtual aberto (telas touch): a página termina em cima dele */
-  padding-bottom: var(--teclado, 0px);
-}
-/* Diálogos e fundos escuros também terminam em cima do teclado virtual (fora de camada: vence o inset-0) */
-.fixed.inset-0 {
-  bottom: var(--teclado, 0px);
 }
 
 /* ==========================================

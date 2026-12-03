@@ -1556,7 +1556,7 @@ ${avisoPendentes(fila.length)}`);
   });
 
   return (
-    <div className="h-[calc(100dvh-var(--teclado,0px))] w-screen bg-stone-100 flex flex-col font-sans text-stone-800 overflow-hidden relative">
+    <div className="h-dvh w-screen bg-stone-100 flex flex-col font-sans text-stone-800 overflow-hidden relative">
       
       {/* Troco da venda concluída, por cima do caixa livre até o operador teclar ou tocar */}
       {trocoFinal !== null && (
