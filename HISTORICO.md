@@ -2,6 +2,11 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.35 — 2026-12-03
+
+- Botões: letra no mínimo de 14 px (o tamanho das funções da tela de venda) em todo o PDV, inclusive nos diálogos; os maiores continuam como estavam.
+- Notas emitidas: o cabeçalho da lista gruda na borda de cima ao rolar, sem as linhas aparecerem por cima dele.
+
 ## 0.1.34 — 2026-12-03
 
 - Tela de venda: a confirmação também ocupa a área do meio inteira, com a mensagem no meio (na vertical) entre duas linhas de 1px na largura toda.

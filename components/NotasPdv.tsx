@@ -180,7 +180,8 @@ export function NotasPdv({ onFechar, confirmar }: { onFechar: () => void; confir
           </div>
         )}
         <table className="w-full text-sm border border-stone-200">
-          <thead className="bg-stone-50 text-xs text-stone-500 sticky top-0">
+          {/* -top-5: gruda na borda da área que rola (o p-5 dela), sem deixar as linhas aparecerem por cima */}
+          <thead className="bg-stone-50 text-xs text-stone-500 sticky -top-5 z-10">
             <tr>
               <th className="border border-stone-200 px-2 py-1.5">Emissão</th>
               <th className="border border-stone-200 px-2 py-1.5 text-left">Documento</th>

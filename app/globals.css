@@ -172,3 +172,18 @@ body {
   border-bottom: 1px solid #d6d3d1;
   padding: 1.25rem;
 }
+
+/* ==========================================
+   BOTÕES: letra no mínimo do tamanho das funções da tela de venda (text-sm, 14 px), em todo o PDV (monitor touch).
+   Sem tamanho na classe: herda, mas nunca abaixo de 14 px (camada base: a classe de tamanho maior continua valendo).
+   Com classe de letra menor: sobe para 14 px.
+   ========================================== */
+@layer base {
+  button {
+    font-size: max(0.875rem, 1em);
+  }
+}
+button:is(.text-xs, .text-\[10px\], .text-\[11px\], .text-\[12px\], .text-\[13px\]) {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
