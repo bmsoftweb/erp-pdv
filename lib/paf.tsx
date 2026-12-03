@@ -6,8 +6,11 @@ import React, { useEffect, useState } from 'react';
  */
 type PafUf = string | null | undefined;
 
-/** Filial da sessão: UF do PAF e se é bar/restaurante (mesas e comandas) */
-interface Filial { pafUf: PafUf; restaurante: boolean }
+/** Cabeçalho do cupom na tela (emitente do erp-nfe, como no DANFE NFC-e) */
+export interface CabecalhoCupom { linhas: string[]; homologacao: boolean }
+
+/** Filial da sessão: UF do PAF, se é bar/restaurante (mesas e comandas) e o cabeçalho do cupom */
+interface Filial { pafUf: PafUf; restaurante: boolean; cupom: CabecalhoCupom | null }
 
 let cache: Promise<Filial> | null = null;
 const ouvintes = new Set<() => void>();
@@ -15,8 +18,8 @@ const ouvintes = new Set<() => void>();
 const ler = () =>
   (cache ??= fetch('/api/user')
     .then((r) => (r.ok ? r.json() : null))
-    .then((u: any): Filial => ({ pafUf: u && 'pafUf' in u ? u.pafUf : undefined, restaurante: !!u?.restaurante }))
-    .catch((): Filial => ({ pafUf: undefined, restaurante: false }))
+    .then((u: any): Filial => ({ pafUf: u && 'pafUf' in u ? u.pafUf : undefined, restaurante: !!u?.restaurante, cupom: u?.cupom ?? null }))
+    .catch((): Filial => ({ pafUf: undefined, restaurante: false, cupom: null }))
     .then((f) => {
       if (f.pafUf === undefined) cache = null; // sem resposta: tenta de novo na próxima leitura
       return f;
@@ -29,7 +32,7 @@ export const esquecerPaf = () => {
 };
 
 function useFilial(): Filial {
-  const [f, setF] = useState<Filial>({ pafUf: undefined, restaurante: false });
+  const [f, setF] = useState<Filial>({ pafUf: undefined, restaurante: false, cupom: null });
   useEffect(() => {
     let vivo = true;
     const atualizar = () => void ler().then((v) => vivo && setF(v));
@@ -50,3 +53,22 @@ export const useRestaurante = (): boolean => useFilial().restaurante;
 
 /** Mostra o conteúdo só quando a filial usa (ou pode usar) o PAF: some só quando se sabe que não usa */
 export const SoComPaf: React.FC<{ children: React.ReactNode }> = ({ children }) => (usePafUf() === null ? null : <>{children}</>);
+
+/** Cabeçalho do cupom: o último que o servidor mandou fica no navegador para a tela continuar igual sem conexão */
+export function useCabecalhoCupom(): CabecalhoCupom | null {
+  const { pafUf, cupom } = useFilial();
+  const lido = pafUf !== undefined; // undefined = sem resposta do servidor
+  useEffect(() => {
+    if (!lido) return;
+    try {
+      if (cupom) localStorage.setItem('pdv_cabecalho_cupom', JSON.stringify(cupom));
+      else localStorage.removeItem('pdv_cabecalho_cupom');
+    } catch {}
+  }, [lido, cupom]);
+  if (lido) return cupom;
+  try {
+    return JSON.parse(localStorage.getItem('pdv_cabecalho_cupom') || 'null');
+  } catch {
+    return null;
+  }
+}

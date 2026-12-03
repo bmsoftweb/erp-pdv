@@ -2,6 +2,11 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.32 — 2026-12-03
+
+- Tela de venda: o cupom fiscal foi para baixo da leitura do EAN, numa coluna mais estreita; o último item e o teclado numérico (ou a vitrine) ficam no lugar onde ele estava.
+- O cupom da tela é a cópia do DANFE NFC-e da impressora: Courier em 64 colunas, emitente do erp-nfe (nfe_empresas, guardado no navegador para funcionar sem conexão), aviso de homologação, itens, totais e rodapé do operador. Sem lixeira: o item sai pela função Cancelar Item (F6).
+
 ## 0.1.31 — 2026-12-03
 
 - Tela de venda: as funções saíram do rodapé para uma coluna "Funções" à direita (Finalizar, Cancelar cupom e item, Consulta preço e Caixa livre em cima; Mesas, Mais e Menu fiscal embaixo). O teclado numérico e o cupom ganham a altura da tela toda.

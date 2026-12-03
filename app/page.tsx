@@ -6,7 +6,8 @@ import { MEIOS_PAGAMENTO, nomeMeioPagamento, totalDoItem, modeloDoDocumento, dig
 import { imprimirDanfe, erroDe, emContingencia, reimprimirAutorizadas, AGENTE_IMPRESSAO, abrirGaveta } from '@/lib/arquivos';
 import { AvisoErro } from '@/components/AvisoErro';
 import { MenuFiscal, MenuFiscalInacessivel } from '@/components/MenuFiscal';
-import { SoComPaf, usePafUf, useRestaurante } from '@/lib/paf';
+import { SoComPaf, useCabecalhoCupom, usePafUf, useRestaurante } from '@/lib/paf';
+import { CupomTela, type LinhaCupom } from '@/components/CupomTela';
 import { Mesas, nomeConta, type Conta } from '@/components/Mesas';
 import { Salao } from '@/components/Salao';
 import { ProducaoDia } from '@/components/ProducaoDia';
@@ -174,6 +175,7 @@ function formatCurrency(value: string | number) {
 /** Quem está no caixa (sessão do login do ERP) */
 export interface UsuarioPdv {
   userName?: string;
+  empresaId?: number;
   empresaNome?: string;
   /** Caixa deste computador (pdv_caixas), quando registrado */
   caixaNumero?: number;
@@ -206,6 +208,7 @@ export default function POSPage({ usuario, onSair }: { usuario: UsuarioPdv; onSa
   /** UF do PAF-NFC-e da filial: null = não usa, e o Menu Fiscal não existe */
   const pafUf = usePafUf();
   const restaurante = useRestaurante();
+  const cabecalhoCupom = useCabecalhoCupom();
   
   const [confirmDialog, setConfirmDialog] = useState<{isOpen: boolean, message: string, onConfirm: () => void, onCancel: () => void}>({ isOpen: false, message: '', onConfirm: () => {}, onCancel: () => {} });
   
@@ -1723,7 +1726,7 @@ ${avisoPendentes(fila.length)}`);
             <div className="flex-1 bg-white overflow-hidden flex flex-col md:flex-row min-h-0">
          
          {/* Left Side: Controls */}
-         <div className="md:w-[45%] lg:w-[40%] p-5 bg-stone-50 flex flex-col border-r border-stone-200 min-h-0 overflow-y-auto">
+         <div className="md:w-[40%] lg:w-[34%] p-5 bg-stone-50 flex flex-col border-r border-stone-200 min-h-0 overflow-y-auto">
             
             {/* Sync Feedback Message */}
             {syncStatus && (
@@ -2248,12 +2251,61 @@ ${avisoPendentes(fila.length)}`);
                     </div>
                   )}
 
+              </div>
+
+            {/* Cupom fiscal embaixo da leitura do EAN (teste de layout): cópia do DANFE NFC-e da impressora */}
+            <div className="flex-1 flex flex-col mt-5 min-h-[260px]">
+            {conta && (
+              <span className={`self-start mb-2 shrink-0 text-xs font-semibold py-0.5 px-2 rounded-full border ${conta.contestados ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-blue-50 text-blue-700 border-blue-200'}`}>
+                {nomeConta(conta.tipo)} {conta.numero}{conta.contestados ? ' · itens contestados (NFC-e cancelada depois)' : ''}
+              </span>
+            )}
+            <CupomTela
+              ref={listaCupomRef}
+              cabecalho={cabecalhoCupom}
+              empresaNome={usuario.empresaNome || ''}
+              operador={usuario.userName || ''}
+              empresa={usuario.empresaId}
+              caixa={usuario.caixaNumero}
+              total={total}
+              onEditar={isCheckoutOpen || conta ? null : setEditandoItem}
+              itens={cart.map((item): LinhaCupom => {
+                const dif = round2(item.subtotal - totalDoItem(item.quantidade, precoDe(item.product), item.product.iat));
+                return {
+                  id: item.cartId,
+                  codigo: digitos(item.product.codigo_barras) || String(item.product.id), // o cProd da nota (server/notas.ts)
+                  descricao: item.product.nome,
+                  quantidade: item.quantidade,
+                  unidade: item.product.unidade || 'UN',
+                  unitario: precoDe(item.product),
+                  total: item.subtotal,
+                  extras: [
+                    ...(dif ? [{ texto: `${dif < 0 ? 'Desconto' : 'Acréscimo'} R$ ${Math.abs(dif).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, cor: dif < 0 ? 'text-rose-700' : 'text-blue-700' }] : []),
+                    ...(item.obs ? [{ texto: item.obs, cor: 'text-blue-700' }] : []),
+                  ],
+                };
+              })}
+            />
+
+            {/* Total: faixa chapada no pé do cupom, alinhada com ele */}
+            <div className="mt-3 bg-[#3c60a3] text-white rounded-lg px-5 pt-5 pb-4 shrink-0">
+               <div className="flex justify-between items-end mb-4 mt-[7px]">
+                  <p className="text-[42px] leading-[43px] font-[Verdana] font-bold tracking-tight text-blue-100 -mt-[3px] -mb-[13px]">TOTAL</p>
+                  <p className="text-[42px] leading-[43px] font-[Verdana] font-bold tracking-tighter text-[#ffffff] -mt-[3px] -mb-[13px]">{formatCurrency(total)}</p>
+               </div>
+            </div>
+            </div>
+         </div>
+
+         {/* Right Side: último item e, embaixo, promoções ou teclado numérico (teste de layout: antes era o cupom) */}
+         <div className="md:w-[60%] lg:w-[66%] bg-white flex flex-col min-h-0">
+           <div className="flex-1 flex flex-col p-5 min-h-0">
                   {/* Último item lançado, grande para o caixa conferir de longe */}
-                  {!currentProduct && !isLoading && cart.length > 0 && (() => {
+                  {cart.length > 0 && (() => {
                     const ultimo = cart[cart.length - 1];
                     const q = qtdTexto(ultimo.quantidade, ultimo.product);
                     return (
-                      <div className="mt-5 bg-white border border-stone-200 border-l-4 border-l-amber-500 rounded-lg p-5 animate-in fade-in">
+                      <div className="shrink-0 bg-white border border-stone-200 border-l-4 border-l-amber-500 rounded-lg p-5 animate-in fade-in">
                         <p className="text-[11px] font-bold text-amber-700 uppercase tracking-widest mb-2">
                           Último item · {String(cart.length).padStart(3, '0')}
                         </p>
@@ -2267,91 +2319,8 @@ ${avisoPendentes(fila.length)}`);
                       </div>
                     );
                   })()}
-              </div>
-
             {/* Promoções (BM-Master → Imagens do PDV) ou, pelo cadastro do caixa no PDV - Admin, teclado numérico grande (touch) */}
             {numericoNaVenda ? <TecladoNumerico padrao={() => eanInputRef.current} className="mt-4 flex-1 min-h-[260px]" /> : <Vitrine />}
-         </div>
-
-         {/* Right Side: Receipt List */}
-         <div className="md:w-[55%] lg:w-[60%] bg-white flex flex-col min-h-0">
-           <div className="flex-1 flex flex-col p-5 min-h-0">
-            <div className="flex justify-between items-center mb-3 shrink-0">
-              <h2 className="text-base font-bold text-stone-900 flex items-center gap-2">
-                Cupom Fiscal
-                {conta && (
-                  <span className={`text-xs font-semibold py-0.5 px-2 rounded-full border ${conta.contestados ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-blue-50 text-blue-700 border-blue-200'}`}>
-                    {nomeConta(conta.tipo)} {conta.numero}{conta.contestados ? ' · itens contestados (NFC-e cancelada depois)' : ''}
-                  </span>
-                )}
-              </h2>
-              {cart.length > 0 && (
-                <span className="bg-stone-100 text-stone-600 border border-stone-200 font-semibold text-[11px] py-0.5 px-2 rounded-full">
-                  {cart.length} {cart.length === 1 ? 'item' : 'itens'}
-                </span>
-              )}
-            </div>
-
-            {cart.length === 0 ? (
-              <div className="flex-1 flex flex-col items-center justify-center text-stone-400 space-y-4 bg-[#FFFFC7] border border-stone-200 rounded-lg min-h-0">
-                <Printer size={56} className="text-stone-300" />
-                <p className="text-sm font-semibold">O cupom está vazio</p>
-                <p className="text-xs text-stone-400 text-center max-w-xs">Escaneie um código de barras para adicionar um produto à venda.</p>
-              </div>
-            ) : (
-              <div ref={listaCupomRef} className="flex-1 overflow-y-auto relative min-h-0 bg-[#FFFFC7] border border-stone-200 rounded-lg divide-y divide-stone-200">
-                {cart.map((item, index) => (
-                  <div
-                    key={item.cartId}
-                    onClick={() => !isCheckoutOpen && !conta && setEditandoItem(item.cartId)}
-                    title={isCheckoutOpen || conta ? undefined : 'Alterar valor'}
-                    data-dica-desc="Desconto ou acréscimo no item, pelo unitário ou pelo total"
-                    className={`group flex justify-between items-center px-4 py-3 hover:bg-white/70 transition-colors ${index === cart.length - 1 ? 'bg-amber-200/50 border-l-4 border-l-amber-500' : ''} ${isCheckoutOpen ? '' : 'cursor-pointer'}`}
-                  >
-                    <div className="flex-1 pr-4 truncate">
-                      <div className="flex items-start gap-4">
-                          <span className="text-sm font-mono text-stone-400 font-bold mt-0.5 w-8 shrink-0">
-                            {(index + 1).toString().padStart(3, '0')}
-                          </span>
-                          <div className="min-w-0">
-                            <h4 className="font-semibold text-stone-900 text-base truncate">{item.product.nome}</h4>
-                            <p className="text-sm text-stone-500 mt-1 font-mono">
-                              <span className="font-semibold text-stone-700">{qtdTexto(item.quantidade, item.product)}</span> {unTexto(item.quantidade, item.product)} x {formatCurrency(item.product.preco_venda)}
-                              {(() => {
-                                const dif = round2(item.subtotal - totalDoItem(item.quantidade, precoDe(item.product), item.product.iat));
-                                return dif ? <span className={dif < 0 ? 'text-rose-600' : 'text-blue-700'}> · {dif < 0 ? 'desc.' : 'acrésc.'} {formatCurrency(Math.abs(dif))}</span> : null;
-                              })()}
-                            </p>
-                            {item.obs && <p className="text-xs text-blue-700 mt-0.5 truncate">{item.obs}</p>}
-                          </div>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-4 shrink-0">
-                      <span className="font-bold text-stone-900 tracking-tight text-xl">
-                        {formatCurrency(item.subtotal)}
-                      </span>
-                      {!conta && (
-                      <button
-                        onClick={(e) => { e.stopPropagation(); removeFromCart(item.cartId); }}
-                        className="text-stone-400 hover:text-rose-600 hover:bg-rose-50 p-2.5 rounded-lg transition-colors cursor-pointer"
-                        title="Remover item"
-                      >
-                        <Trash2 size={20} />
-                      </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Total: faixa chapada no pé do cupom, alinhada com ele */}
-            <div className="mt-3 bg-[#3c60a3] text-white rounded-lg px-5 pt-5 pb-4 shrink-0">
-               <div className="flex justify-between items-end mb-4 mt-[7px]">
-                  <p className="text-[42px] leading-[43px] font-[Verdana] font-bold tracking-tight text-blue-100 -mt-[3px] -mb-[13px]">TOTAL</p>
-                  <p className="text-[42px] leading-[43px] font-[Verdana] font-bold tracking-tighter text-[#ffffff] -mt-[3px] -mb-[13px]">{formatCurrency(total)}</p>
-               </div>
-            </div>
            </div>
          </div>
         </div>

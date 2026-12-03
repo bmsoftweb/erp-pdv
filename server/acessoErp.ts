@@ -112,6 +112,28 @@ export async function pafUf(empresaId: number): Promise<string | null> {
   return e?.paf_uf ? String(e.paf_uf).toUpperCase() : null;
 }
 
+/**
+ * Cabeçalho do cupom na tela de venda: o emitente do erp-nfe (nfe_empresas, o mesmo do DANFE NFC-e), nas linhas do
+ * danfe.ts de lá; em homologação, o aviso também. null = filial ainda não cadastrada como emitente.
+ */
+export async function cabecalhoCupom(empresaId: number): Promise<{ linhas: string[]; homologacao: boolean } | null> {
+  const [[e]]: any = await pool.query('SELECT * FROM nfe_empresas WHERE id = ?', [empresaId]);
+  if (!e) return null;
+  const cnpj = String(e.cnpj ?? '').replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, '$1.$2.$3/$4-$5');
+  const d = String(e.fone ?? '').replace(/\D/g, '');
+  const fone = d.length === 10 || d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, -4)}-${d.slice(-4)}` : d;
+  const { ambienteDe } = await import('./menuFiscal.js'); // dinâmico: o menuFiscal importa este arquivo
+  return {
+    linhas: [
+      String(e.razao_social ?? ''),
+      `CNPJ: ${cnpj}  IE: ${e.inscricao_estadual || ''}`,
+      [`${e.logradouro || ''}, ${e.numero || ''}`, e.complemento, e.bairro].filter(Boolean).join(' - '),
+      `${e.municipio || ''}/${e.uf || ''}${fone ? `  Fone: ${fone}` : ''}`,
+    ],
+    homologacao: (await ambienteDe(empresaId)) === 2,
+  };
+}
+
 /** Filial de bar/restaurante (sys_empresas.paf_restaurante, script extras/2026-12-02_pdv_contas.sql do erp-pdv): mesas e comandas */
 export async function ehRestaurante(empresaId: number): Promise<boolean> {
   const [[e]]: any = await pool.query('SELECT paf_restaurante FROM sys_empresas WHERE id = ?', [empresaId]).catch((err: any) => {
