@@ -8,6 +8,7 @@ import { AvisoErro } from '@/components/AvisoErro';
 import { MenuFiscal, MenuFiscalInacessivel } from '@/components/MenuFiscal';
 import { SoComPaf, useCabecalhoCupom, usePafUf, useRestaurante } from '@/lib/paf';
 import { CupomTela, type LinhaCupom } from '@/components/CupomTela';
+import { Palco, palcoOcupado, Sobreposicao, usePalcoOcupado } from '@/components/Palco';
 import { Mesas, nomeConta, type Conta } from '@/components/Mesas';
 import { Salao } from '@/components/Salao';
 import { ProducaoDia } from '@/components/ProducaoDia';
@@ -209,6 +210,8 @@ export default function POSPage({ usuario, onSair }: { usuario: UsuarioPdv; onSa
   const pafUf = usePafUf();
   const restaurante = useRestaurante();
   const cabecalhoCupom = useCabecalhoCupom();
+  /** Diálogo aberto no meio: topo, EAN/cupom e funções trancados (inert), como o fundo escuro fazia antes */
+  const travado = usePalcoOcupado();
   
   const [confirmDialog, setConfirmDialog] = useState<{isOpen: boolean, message: string, onConfirm: () => void, onCancel: () => void}>({ isOpen: false, message: '', onConfirm: () => {}, onCancel: () => {} });
   
@@ -597,7 +600,7 @@ export default function POSPage({ usuario, onSair }: { usuario: UsuarioPdv; onSa
       const ativo = document.activeElement;
       if (!ean || ean.disabled || ativo === ean) return;
       if (ativo && /^(INPUT|TEXTAREA|SELECT)$/.test(ativo.tagName)) return;
-      if (document.querySelector('[role="dialog"], [role="menu"], .fixed.inset-0')) return;
+      if (palcoOcupado() || document.querySelector('[role="dialog"], [role="menu"], .fixed.inset-0')) return;
       ean.focus();
     }, 300);
     return () => clearInterval(t);
@@ -1583,7 +1586,7 @@ ${avisoPendentes(fila.length)}`);
       <div className="w-full h-full flex flex-col">
         
         {/* Header Empresa */}
-        <header className="h-[4.375rem] shrink-0 bg-white border-b border-stone-200">
+        <header inert={travado} className="h-[4.375rem] shrink-0 bg-white border-b border-stone-200">
           <div className="h-full px-4 sm:px-6 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center shrink-0">
@@ -1726,7 +1729,7 @@ ${avisoPendentes(fila.length)}`);
             <div className="flex-1 bg-white overflow-hidden flex flex-col md:flex-row min-h-0">
          
          {/* Left Side: Controls */}
-         <div className="md:w-[40%] lg:w-[34%] p-5 bg-stone-50 flex flex-col border-r border-stone-200 min-h-0 overflow-y-auto">
+         <div inert={travado} className="md:w-[40%] lg:w-[34%] p-5 bg-stone-50 flex flex-col border-r border-stone-200 min-h-0 overflow-y-auto">
             
             {/* Sync Feedback Message */}
             {syncStatus && (
@@ -1738,10 +1741,10 @@ ${avisoPendentes(fila.length)}`);
             
             {/* Product Search Form / Checkout Portal */}
             {isCheckoutOpen && (
-              <div className="fixed inset-0 bg-stone-950/70 backdrop-blur-xs flex items-center justify-center p-4 z-[140] animate-in fade-in duration-200">
+              <Sobreposicao className="bg-stone-950/70 backdrop-blur-xs flex items-center justify-center p-4 z-[140] animate-in fade-in duration-200">
                 <AvisoMenuFiscal />
                 {/* Tamanho fixo (não muda entre as abas) e tudo grande para o monitor touch */}
-                <div role="dialog" aria-modal="true" aria-label="Finalizar cupom" className="bg-white border border-stone-200 rounded-2xl shadow-2xl w-full max-w-5xl h-[min(740px,94dvh)] flex flex-col animate-in zoom-in-95 duration-200">
+                <div role="dialog" aria-modal="true" aria-label="Finalizar cupom" className="bg-white border border-stone-200 rounded-2xl shadow-2xl w-full max-w-5xl h-full max-h-[740px] flex flex-col animate-in zoom-in-95 duration-200">
                   <div className="flex justify-between items-center px-6 pt-4 pb-2 shrink-0">
                     <h3 className="text-base font-black text-emerald-700 flex items-center gap-2 uppercase tracking-wide">
                       <CheckCircle size={20} className="text-emerald-600" />
@@ -2136,7 +2139,7 @@ ${avisoPendentes(fila.length)}`);
                   </aside>
                   </div>
                 </div>
-              </div>
+              </Sobreposicao>
             )}
               <div className="space-y-4 relative shrink-0">
                   
@@ -2163,7 +2166,7 @@ ${avisoPendentes(fila.length)}`);
                         value={ean}
                         onChange={e => setEan(e.target.value)}
                         onKeyDown={handleEanKeyDown}
-                        disabled={isLoading || isCheckoutOpen}
+                        disabled={isLoading || isCheckoutOpen || travado}
                       />
                       <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-stone-400">
                         <Search size={22} />
@@ -2298,7 +2301,7 @@ ${avisoPendentes(fila.length)}`);
          </div>
 
          {/* Right Side: último item e, embaixo, promoções ou teclado numérico (teste de layout: antes era o cupom) */}
-         <div className="md:w-[60%] lg:w-[66%] bg-white flex flex-col min-h-0">
+         <Palco className="md:w-[60%] lg:w-[66%] bg-white flex flex-col min-h-0">
            <div className="flex-1 flex flex-col p-5 min-h-0">
                   {/* Último item lançado, grande para o caixa conferir de longe */}
                   {cart.length > 0 && (() => {
@@ -2322,12 +2325,12 @@ ${avisoPendentes(fila.length)}`);
             {/* Promoções (BM-Master → Imagens do PDV) ou, pelo cadastro do caixa no PDV - Admin, teclado numérico grande (touch) */}
             {numericoNaVenda ? <TecladoNumerico padrao={() => eanInputRef.current} className="mt-4 flex-1 min-h-[260px]" /> : <Vitrine />}
            </div>
-         </div>
+         </Palco>
         </div>
 
         {/* Funções: coluna à direita (teste de layout; antes era o rodapé). Menu fiscal embaixo, abre para cima;
             o "Mais" abre a lista na própria coluna, no lugar das funções, e o X volta */}
-        <div className="w-60 shrink-0 bg-stone-50 border-l border-stone-200 p-3 flex flex-col gap-2.5 relative [&_button]:min-h-11 [&_button]:text-sm [&_button]:w-full [&_button]:justify-start">
+        <div inert={travado} className="w-60 shrink-0 bg-stone-50 border-l border-stone-200 p-3 flex flex-col gap-2.5 relative inert:opacity-50 [&_button]:min-h-11 [&_button]:text-sm [&_button]:w-full [&_button]:justify-start">
            <div className="flex items-center justify-between gap-2 pl-1 min-h-11">
              <h2 className="text-base font-bold text-stone-900">{maisAberto ? 'Mais' : 'Funções'}</h2>
              {maisAberto && (
@@ -2490,7 +2493,7 @@ ${avisoPendentes(fila.length)}`);
 
       {/* Startup / Abertura de Caixa & Banco de Dados Modal */}
       {isStartupModalOpen && (
-        <div className="fixed inset-0 bg-stone-950/70 backdrop-blur-xs flex items-center justify-center p-4 z-[150] overflow-y-auto">
+        <Sobreposicao className="bg-stone-950/70 backdrop-blur-xs flex items-center justify-center p-4 z-[150] overflow-y-auto">
           <div role="dialog" aria-modal="true" className="bg-white border border-stone-200 rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 my-8">
             <div className="px-5 py-4 border-b border-stone-200">
               <h3 className="text-base font-bold text-stone-900 flex items-center gap-2">
@@ -2560,13 +2563,13 @@ ${avisoPendentes(fila.length)}`);
               </button>
             </div>
           </div>
-        </div>
+        </Sobreposicao>
       )}
 
       {/* Pesquisa Produto Modal */}
       {isPesquisaOpen && (
-        <div className="fixed inset-0 bg-stone-950/70 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div role="dialog" aria-modal="true" className="bg-white border border-stone-200 rounded-2xl shadow-2xl w-full max-w-2xl h-[650px] max-h-[90vh] overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
+        <Sobreposicao className="bg-stone-950/70 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+          <div role="dialog" aria-modal="true" className="bg-white border border-stone-200 rounded-2xl shadow-2xl w-full max-w-2xl h-[650px] max-h-full overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
              <div className="flex justify-between items-center px-5 py-4 border-b border-stone-200 shrink-0">
                 <h3 className="text-base font-bold flex items-center gap-2 text-stone-900">
                   <Search size={18} className="text-blue-600" />
@@ -2629,14 +2632,14 @@ ${avisoPendentes(fila.length)}`);
                )}
             </div>
           </div>
-        </div>
+        </Sobreposicao>
       )}
 
 
 
       {/* Modal do Troco (Change Modal) */}
       {isChangeModalOpen && (
-        <div className="fixed inset-0 bg-stone-950/70 backdrop-blur-xs flex items-center justify-center p-4 z-[160] animate-in fade-in duration-200">
+        <Sobreposicao className="bg-stone-950/70 backdrop-blur-xs flex items-center justify-center p-4 z-[160] animate-in fade-in duration-200">
           <AvisoMenuFiscal />
           <div role="dialog" aria-modal="true" className="bg-white border border-stone-200 rounded-2xl shadow-2xl w-full max-w-md p-6 animate-in zoom-in-95 duration-200 flex flex-col text-center">
             <span className="text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1 rounded-full tracking-widest uppercase mx-auto mb-3">
@@ -2681,7 +2684,7 @@ ${avisoPendentes(fila.length)}`);
               </button>
             </div>
           </div>
-        </div>
+        </Sobreposicao>
       )}
 
 

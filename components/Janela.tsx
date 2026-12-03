@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { SoComPaf } from '@/lib/paf';
+import { Sobreposicao } from '@/components/Palco';
 
 /** Campos que o Enter percorre (na ordem da tela) */
 const CAMPOS = 'input:not([type=hidden]):not(:disabled), select:not(:disabled), textarea:not(:disabled)';
@@ -87,7 +88,7 @@ export function Janela({ titulo, onFechar, children, largura = 'max-w-lg', rodap
   }, []);
 
   return (
-    <div className="fixed inset-0 bg-stone-950/70 z-[200] flex items-center justify-center p-4 backdrop-blur-xs" onKeyDown={(e) => e.stopPropagation()}>
+    <Sobreposicao className="bg-stone-950/70 z-[200] flex items-center justify-center p-4 backdrop-blur-xs" onKeyDown={(e) => e.stopPropagation()}>
       <div
         ref={caixa}
         role="dialog"
@@ -96,7 +97,7 @@ export function Janela({ titulo, onFechar, children, largura = 'max-w-lg', rodap
           const b = principal();
           if (b && !b.disabled) b.click();
         })}
-        className={`bg-white border border-stone-200 rounded-2xl shadow-2xl w-full ${largura} max-h-[90vh] flex flex-col`}
+        className={`bg-white border border-stone-200 rounded-2xl shadow-2xl w-full ${largura} max-h-full flex flex-col`}
       >
         <div className="flex justify-between items-center px-5 py-4 border-b border-stone-200 shrink-0">
           <h3 className="text-base font-bold text-stone-900 flex items-center gap-2">{titulo}</h3>
@@ -108,14 +109,14 @@ export function Janela({ titulo, onFechar, children, largura = 'max-w-lg', rodap
         {rodape && <div ref={rodapeRef} className="px-5 py-3 border-t border-stone-200 bg-stone-50 rounded-b-2xl flex flex-wrap justify-end gap-2.5 shrink-0">{rodape}</div>}
       </div>
       {!menuFiscal && <AvisoMenuFiscal />}
-    </div>
+    </Sobreposicao>
   );
 }
 
 /** Aviso no pé dos diálogos que cobrem a tela do caixa (Requisito VI, § 1º, do PAF-NFC-e) */
 export const AvisoMenuFiscal = () => (
   <SoComPaf>
-    <p className="absolute bottom-3 inset-x-0 text-center text-[10px] font-black tracking-widest text-white/70 pointer-events-none">MENU FISCAL INACESSÍVEL NESTA TELA</p>
+    <p className="aviso-menu-fiscal absolute bottom-3 inset-x-0 text-center text-[10px] font-black tracking-widest text-white/70 pointer-events-none">MENU FISCAL INACESSÍVEL NESTA TELA</p>
   </SoComPaf>
 );
 

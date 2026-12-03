@@ -2,6 +2,11 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.33 — 2026-12-03
+
+- Tela de venda: os diálogos (finalizar, pesquisa de produto, abertura e fechamento do caixa, PIX, TEF, mesas, editar item, Menu Fiscal etc.) abrem como uma aba na área do meio, no lugar do último item e da vitrine, sem moldura nem sombra; o cupom fica à vista. A confirmação é um cartão no meio dessa área.
+- Com um diálogo aberto, o topo, o EAN e o cupom e as funções ficam trancados (inert), como o fundo escuro fazia antes. Nas outras telas (notas, cozinha, garçom) os diálogos continuam cobrindo a tela toda.
+
 ## 0.1.32 — 2026-12-03
 
 - Tela de venda: o cupom fiscal foi para baixo da leitura do EAN, numa coluna mais estreita; o último item e o teclado numérico (ou a vitrine) ficam no lugar onde ele estava.

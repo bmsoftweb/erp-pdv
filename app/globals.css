@@ -116,3 +116,59 @@ body {
   }
 }
 
+
+/* ==========================================
+   DIÁLOGO NO PALCO (components/Palco.tsx)
+   Na tela de venda o diálogo vira uma aba da área do meio: ocupa tudo, fundo branco, sem moldura, cantos nem sombra
+   (esconde o último item e a vitrine). A confirmação continua um cartão no meio (sem sombra), sobre o fundo branco.
+   ========================================== */
+.palco-aba {
+  background: #fff !important;
+  backdrop-filter: none !important;
+  padding: 0 !important;
+  flex-direction: column;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  overflow: hidden !important;
+}
+.palco-aba > [role="dialog"]:not(.palco-cartao) {
+  flex: 1;
+  min-height: 0;
+  width: 100% !important;
+  max-width: none !important;
+  height: auto !important;
+  max-height: none !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  animation: none !important;
+}
+.palco-aba > [role="dialog"]:not(.palco-cartao) > * {
+  border-radius: 0 !important;
+}
+/* "Menu fiscal inacessível" embaixo da aba, em cinza (no fundo escuro era branco) */
+.palco-aba > .aviso-menu-fiscal {
+  position: static !important;
+  order: 1;
+  padding: 4px 0;
+  color: #a8a29e !important;
+}
+/* Confirmação: cartão no meio, sobre o fundo branco (cobre também a aba de baixo, ex.: finalizar) */
+.palco-aba:has(> .palco-cartao) {
+  background: transparent !important;
+  justify-content: center !important;
+}
+.palco-aba > .fundo-confirmacao {
+  background: #fff !important;
+  backdrop-filter: none !important;
+}
+.palco-aba > .palco-cartao {
+  align-self: center;
+  box-shadow: none !important;
+}
+/* Na confirmação o aviso volta ao pé da área, por cima do fundo branco */
+.palco-aba:has(> .palco-cartao) > .aviso-menu-fiscal {
+  position: absolute !important;
+  bottom: 0;
+}
