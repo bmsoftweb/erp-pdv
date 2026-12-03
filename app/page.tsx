@@ -1586,7 +1586,7 @@ ${avisoPendentes(fila.length)}`);
       <div className="w-full h-full flex flex-col">
         
         {/* Header Empresa */}
-        <header inert={travado} className="h-[4.375rem] shrink-0 bg-white border-b border-stone-200">
+        <header inert={travado} className="inert:brightness-[.82] h-[4.375rem] shrink-0 bg-white border-b border-stone-200">
           <div className="h-full px-4 sm:px-6 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center shrink-0">
@@ -1729,7 +1729,7 @@ ${avisoPendentes(fila.length)}`);
             <div className="flex-1 bg-white overflow-hidden flex flex-col md:flex-row min-h-0">
          
          {/* Left Side: Controls */}
-         <div inert={travado} className="md:w-[40%] lg:w-[34%] p-5 bg-stone-50 flex flex-col border-r border-stone-200 min-h-0 overflow-y-auto">
+         <div inert={travado} className="inert:brightness-[.82] md:w-[40%] lg:w-[34%] p-5 bg-stone-50 flex flex-col border-r border-stone-200 min-h-0 overflow-y-auto">
             
             {/* Sync Feedback Message */}
             {syncStatus && (
@@ -2330,7 +2330,7 @@ ${avisoPendentes(fila.length)}`);
 
         {/* Funções: coluna à direita (teste de layout; antes era o rodapé). Menu fiscal embaixo, abre para cima;
             o "Mais" abre a lista na própria coluna, no lugar das funções, e o X volta */}
-        <div inert={travado} className="w-60 shrink-0 bg-stone-50 border-l border-stone-200 p-3 flex flex-col gap-2.5 relative inert:opacity-50 [&_button]:min-h-11 [&_button]:text-sm [&_button]:w-full [&_button]:justify-start">
+        <div inert={travado} className="w-60 shrink-0 bg-stone-50 border-l border-stone-200 p-3 flex flex-col gap-2.5 relative inert:brightness-[.82] [&_button]:min-h-11 [&_button]:text-sm [&_button]:w-full [&_button]:justify-start">
            <div className="flex items-center justify-between gap-2 pl-1 min-h-11">
              <h2 className="text-base font-bold text-stone-900">{maisAberto ? 'Mais' : 'Funções'}</h2>
              {maisAberto && (

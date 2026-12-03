@@ -120,7 +120,7 @@ body {
 /* ==========================================
    DIÁLOGO NO PALCO (components/Palco.tsx)
    Na tela de venda o diálogo vira uma aba da área do meio: ocupa tudo, fundo branco, sem moldura, cantos nem sombra
-   (esconde o último item e a vitrine). A confirmação continua um cartão no meio (sem sombra), sobre o fundo branco.
+   (esconde o último item e a vitrine). Vale também para a confirmação.
    ========================================== */
 .palco-aba {
   background: #fff !important;
@@ -131,7 +131,7 @@ body {
   justify-content: flex-start !important;
   overflow: hidden !important;
 }
-.palco-aba > [role="dialog"]:not(.palco-cartao) {
+.palco-aba > [role="dialog"] {
   flex: 1;
   min-height: 0;
   width: 100% !important;
@@ -144,31 +144,31 @@ body {
   box-shadow: none !important;
   animation: none !important;
 }
-.palco-aba > [role="dialog"]:not(.palco-cartao) > * {
+.palco-aba > [role="dialog"] > * {
   border-radius: 0 !important;
 }
 /* "Menu fiscal inacessível" embaixo da aba, em cinza (no fundo escuro era branco) */
 .palco-aba > .aviso-menu-fiscal {
-  position: static !important;
+  position: relative !important;
+  inset: auto !important;
   order: 1;
   padding: 4px 0;
   color: #a8a29e !important;
 }
-/* Confirmação: cartão no meio, sobre o fundo branco (cobre também a aba de baixo, ex.: finalizar) */
-.palco-aba:has(> .palco-cartao) {
-  background: transparent !important;
-  justify-content: center !important;
-}
+/* Confirmação: o fundo dela (escuro fora do palco) fica branco e o aviso, por cima dele */
 .palco-aba > .fundo-confirmacao {
   background: #fff !important;
   backdrop-filter: none !important;
 }
-.palco-aba > .palco-cartao {
-  align-self: center;
-  box-shadow: none !important;
+/* Confirmação no palco: a mensagem no meio da área (na vertical), entre duas linhas de 1px na largura toda */
+.palco-aba > .confirmacao {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 !important;
 }
-/* Na confirmação o aviso volta ao pé da área, por cima do fundo branco */
-.palco-aba:has(> .palco-cartao) > .aviso-menu-fiscal {
-  position: absolute !important;
-  bottom: 0;
+.palco-aba > .confirmacao > .confirmacao-corpo {
+  border-top: 1px solid #d6d3d1;
+  border-bottom: 1px solid #d6d3d1;
+  padding: 1.25rem;
 }

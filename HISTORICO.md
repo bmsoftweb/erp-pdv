@@ -2,6 +2,11 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.34 — 2026-12-03
+
+- Tela de venda: a confirmação também ocupa a área do meio inteira, com a mensagem no meio (na vertical) entre duas linhas de 1px na largura toda.
+- Com um diálogo aberto, o topo, a coluna do EAN/cupom e a de funções ficam um pouco mais escuras (antes as funções só ficavam desbotadas).
+
 ## 0.1.33 — 2026-12-03
 
 - Tela de venda: os diálogos (finalizar, pesquisa de produto, abertura e fechamento do caixa, PIX, TEF, mesas, editar item, Menu Fiscal etc.) abrem como uma aba na área do meio, no lugar do último item e da vitrine, sem moldura nem sombra; o cupom fica à vista. A confirmação é um cartão no meio dessa área.

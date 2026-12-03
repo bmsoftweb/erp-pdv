@@ -97,7 +97,9 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     <Sobreposicao className="z-[220] flex items-center justify-center p-4">
       <div className="fundo-confirmacao absolute inset-0 bg-stone-950/70 backdrop-blur-xs" onClick={ocupado ? undefined : onCancelar} aria-hidden="true" />
       <AvisoMenuFiscal />
-      <div ref={caixa} role="dialog" aria-modal="true" className="palco-cartao relative w-full max-w-md bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-2xl shadow-2xl z-10 p-5">
+      <div ref={caixa} role="dialog" aria-modal="true" className="confirmacao relative w-full max-w-md bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-2xl shadow-2xl z-10 p-5">
+        {/* Corpo: no palco fica no meio da área, entre duas linhas (globals.css) */}
+        <div className="confirmacao-corpo">
         <div className="flex items-start gap-3">
           <div
             className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
@@ -140,6 +142,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             {ocupado && <Loader2 className="w-4 h-4 animate-spin" />}
             <span>{confirmar} <span className="opacity-70">(1)</span></span>
           </button>
+        </div>
         </div>
       </div>
     </Sobreposicao>
