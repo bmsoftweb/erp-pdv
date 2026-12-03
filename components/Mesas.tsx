@@ -191,26 +191,25 @@ export function Mesas({ onFechar, onFecharConta, garcom }: { onFechar: () => voi
 
   const contestados = conta?.itens.filter((i) => i.contestado).length ?? 0;
   const comandas = abertas.filter((a) => a.tipo === 'C');
-  /** Quadrinho do mapa: aberta = âmbar com a luz acesa e o total (no garçom, os itens, ou a mesa da comanda) */
-  const cartao = (numero: string, aberta: Resumo | undefined, livreTexto: string, dica: string, onClick: () => void, mesa?: string) => (
+  const itensTexto = (n: number) => `${n} ${n === 1 ? 'item' : 'itens'}`;
+  /** Quadrinho do mapa: ocupada = âmbar com a luz acesa; a linha de baixo diz o que tem (sem valor no garçom) */
+  const cartao = (numero: string, ocupada: boolean, linha: string, dica: string, onClick: () => void) => (
     <button
       key={numero}
       type="button"
       title={dica || undefined}
       onClick={onClick}
-      className={`relative rounded-lg border px-2 py-2 text-left cursor-pointer transition-colors ${aberta ? 'bg-amber-50 border-amber-300 hover:bg-amber-100' : 'bg-emerald-50/60 border-emerald-200 hover:bg-emerald-100'}`}
+      className={`relative rounded-lg border px-2 py-2 text-left cursor-pointer transition-colors ${ocupada ? 'bg-amber-50 border-amber-300 hover:bg-amber-100' : 'bg-emerald-50/60 border-emerald-200 hover:bg-emerald-100'}`}
     >
       {/* Ocupada: luzinha vermelha neon acesa no canto */}
-      {aberta && (
+      {ocupada && (
         <span aria-hidden className="absolute top-2 right-2 size-2.5">
           <span className="absolute inset-0 rounded-full bg-red-500 opacity-60 animate-ping" />
           <span className="absolute inset-0 rounded-full bg-red-500 shadow-[0_0_4px_1px_#ef4444,0_0_12px_3px_rgba(239,68,68,.55)]" />
         </span>
       )}
       <span className="block text-lg font-black text-stone-900 leading-tight truncate pr-3">{numero}</span>
-      <span className="block text-[11px] truncate text-stone-500">
-        {!aberta ? livreTexto : garcom ? (mesa ? `Mesa ${mesa}` : `${aberta.itens} ${aberta.itens === 1 ? 'item' : 'itens'}`) : moeda(aberta.total)}
-      </span>
+      <span className="block text-[11px] truncate text-stone-500">{linha}</span>
     </button>
   );
   const BOTAO_RODAPE = garcom ? `${BOTAO_SECUNDARIO} px-3!` : BOTAO_SECUNDARIO;
@@ -319,8 +318,21 @@ export function Mesas({ onFechar, onFecharConta, garcom }: { onFechar: () => voi
                   <p className="text-xs font-semibold text-stone-500 mb-2">{area || 'Mesas'}</p>
                   <div className={GRADE_MAPA}>
                     {salao.filter((m) => m.area === area).map((m) => {
+                      // Ocupada: a conta da própria mesa (bar que controla por mesa) ou comanda aberta com essa mesa
                       const aberta = abertas.find((a) => a.tipo === 'M' && a.numero === m.numero);
-                      return cartao(m.numero, aberta, m.nome || 'Livre', m.nome, () => (setTipo('M'), void abrir(m.numero)));
+                      const naMesa = comandas.filter((c) => c.mesa === m.numero);
+                      const todas = [...(aberta ? [aberta] : []), ...naMesa];
+                      const linha = !todas.length ? m.nome || 'Livre'
+                        : garcom ? (naMesa.length ? naMesa.map((c) => c.numero).join(', ') : itensTexto(aberta!.itens))
+                        : moeda(todas.reduce((t, c) => t + c.total, 0));
+                      const tocar = () => {
+                        // Mesa ocupada só por comanda: abre a comanda; mais de uma, o garçom escolhe nas comandas abaixo
+                        if (!aberta && naMesa.length === 1) return void abrir(naMesa[0].numero);
+                        if (!aberta && naMesa.length > 1) return void toast.info(`Mesa ${m.numero}: comandas ${naMesa.map((c) => c.numero).join(', ')}. Toque na comanda.`);
+                        setTipo('M');
+                        void abrir(m.numero);
+                      };
+                      return cartao(m.numero, todas.length > 0, linha, m.nome, tocar);
                     })}
                   </div>
                 </div>
@@ -329,7 +341,7 @@ export function Mesas({ onFechar, onFecharConta, garcom }: { onFechar: () => voi
                 <div className={salao.length ? 'border-t border-stone-200 pt-4' : ''}>
                   <p className="text-xs font-semibold text-stone-500 mb-2">Comandas</p>
                   <div className={GRADE_MAPA}>
-                    {comandas.map((c) => cartao(c.numero, c, '', c.mesa ? `Mesa ${c.mesa}` : '', () => void abrir(c.numero), c.mesa))}
+                    {comandas.map((c) => cartao(c.numero, true, garcom ? (c.mesa ? `Mesa ${c.mesa}` : itensTexto(c.itens)) : moeda(c.total), c.mesa ? `Mesa ${c.mesa}` : '', () => void abrir(c.numero)))}
                   </div>
                 </div>
               )}
@@ -351,8 +363,8 @@ export function Mesas({ onFechar, onFecharConta, garcom }: { onFechar: () => voi
                 </div>
                 {!garcom && <p className="text-2xl font-bold text-stone-900">{moeda(conta.total)}</p>}
               </div>
-              {/* Requisito XIII, § 3º */}
-              <p className="mb-3 py-2 rounded-lg bg-amber-100 border border-amber-300 text-center text-sm font-black tracking-wide text-amber-900">{AVISO_CONTA}</p>
+              {/* Requisito XIII, § 3º; no garçom não aparece (decisão do Luis em 03/12/2026, mesmo com o § 3º citando o celular do garçom) */}
+              {!garcom && <p className="mb-3 py-2 rounded-lg bg-amber-100 border border-amber-300 text-center text-sm font-black tracking-wide text-amber-900">{AVISO_CONTA}</p>}
               <div className="overflow-auto border border-stone-200 rounded-lg">
                 <table className="w-full text-xs">
                   <thead className="bg-stone-50 text-stone-500">

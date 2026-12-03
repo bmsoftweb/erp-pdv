@@ -2,6 +2,11 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.42 — 2026-12-03
+
+- Garçom: sem o aviso "AGUARDE A EMISSÃO DO DOCUMENTO FISCAL" nas telas (decisão do cliente; continua no caixa, na pesagem e na pré-conta impressa).
+- Mapa do salão: a mesa fica ocupada também quando tem comanda aberta com ela (e livre quando não sobra nenhuma); embaixo do número, as comandas da mesa (no caixa, o total). Tocar na mesa ocupada só por comanda abre a comanda; com mais de uma, avisa quais são.
+
 ## 0.1.41 — 2026-12-03
 
 - Cozinha: no pedido de comanda, a mesa aparece grande em cima e a comanda menor embaixo (a mesa é o destino da entrega).
