@@ -2,6 +2,15 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.27 — 2026-12-03
+
+Script em `extras/` (com reversão): `2026-12-03_pdv_caixa_movimentos.sql` (rodar antes de usar esta versão: sem a tabela o caixa não abre).
+
+- Abertura do caixa gravada com o troco inicial (`pdv_caixa_movimentos`); com o caixa já aberto, recarregar a página não pede o troco de novo.
+- Mais → Caixa: o que entrou no turno em cada forma de pagamento (sem as canceladas, dinheiro sem o troco), suprimento, sangria e o dinheiro que deve estar na gaveta (troco inicial + dinheiro + suprimentos − sangrias).
+- Fechamento do caixa com o dinheiro contado: mostra se confere, sobra ou falta, grava contado e esperado e volta para a abertura.
+- Venda com troco: o troco fica numa tela grande até o operador teclar ou tocar, e só então vai para o caixa livre.
+
 ## 0.1.26 — 2026-12-02
 
 - Agente de impressão renomeado para **BMsoft - Agente PDV** (1.2.0): `AgentePDV.exe`, instalado em `%LOCALAPPDATA%\BMsoft\AgentePDV`. Ao instalar, encerra o antigo BMImpressao.exe, traz a configuração dele (impressora, gaveta, sites liberados), tira do início do Windows e apaga a pasta antiga.

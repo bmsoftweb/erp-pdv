@@ -10,6 +10,7 @@ import { SoComPaf, usePafUf, useRestaurante } from '@/lib/paf';
 import { Mesas, nomeConta, type Conta } from '@/components/Mesas';
 import { Salao } from '@/components/Salao';
 import { ProducaoDia } from '@/components/ProducaoDia';
+import { ResumoCaixa } from '@/components/ResumoCaixa';
 import { useMenuTeclado, ITEM_MENU, NUMERO_MENU } from '@/components/menuTeclado';
 import { tecladoLigado, ligarTeclado, lerDoCaixa } from '@/components/TecladoVirtual';
 import { usePublicarCupom, abrirTelaCliente, fecharTelaCliente, telaClienteLembrada, useCanalCliente, pedirCpfAoCliente, cancelarCpfNoCliente, telaCheiaNoCliente } from '@/lib/telaCliente';
@@ -232,6 +233,7 @@ export default function POSPage({ usuario, onSair }: { usuario: UsuarioPdv; onSa
   const [isNfceListOpen, setIsNfceListOpen] = useState(false);
   const [isIntermediadoresOpen, setIsIntermediadoresOpen] = useState(false);
   const [producaoAberta, setProducaoAberta] = useState(false);
+  const [resumoAberto, setResumoAberto] = useState(false);
   const [salaoAberto, setSalaoAberto] = useState(false);
   const [maisAberto, setMaisAberto] = useState(false);
   const [mesasAbertas, setMesasAbertas] = useState(false);
@@ -316,6 +318,8 @@ export default function POSPage({ usuario, onSair }: { usuario: UsuarioPdv; onSa
   /** Cobrança PIX em andamento (janela aberta) */
   const [pix, setPix] = useState<{ valor: number } | null>(null);
   const [changeAmount, setChangeAmount] = useState(0);
+  /** Troco da venda concluída: fica na tela até o operador teclar ou tocar (depois, caixa livre) */
+  const [trocoFinal, setTrocoFinal] = useState<number | null>(null);
   const [isPrintSelected, setIsPrintSelected] = useState(true);
   const paymentValueInputRef = useRef<HTMLInputElement>(null);
 
@@ -423,7 +427,11 @@ export default function POSPage({ usuario, onSair }: { usuario: UsuarioPdv; onSa
   };
 
   /** Abertura de caixa: botão "Iniciar Caixa" ou Enter no troco inicial */
-  const abrirCaixa = () => {
+  const abrirCaixa = async () => {
+    // Abertura gravada (pdv_caixa_movimentos): o fechamento confere a gaveta a partir deste troco. Já aberto (409) segue
+    const troco = Number(startingTroco.replace(/\./g, '').replace(',', '.')) || 0;
+    const r = await fetch('/api/caixa/abrir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ troco }) }).catch(() => null);
+    if (!r || (!r.ok && r.status !== 409)) return showErrorToast(r ? (await r.json().catch(() => null))?.error || 'Não foi possível abrir o caixa.' : 'Sem conexão com o servidor.');
     // Tela do cliente usada neste computador: reabre junto (o clique/Enter do operador libera o pop-up)
     if (telaClienteLembrada()) void abrirTelaCliente();
     setIsStartupModalOpen(false);
@@ -634,6 +642,8 @@ export default function POSPage({ usuario, onSair }: { usuario: UsuarioPdv; onSa
     lerDoCaixa();
     fetch('/api/caixa/sitef').then((r) => (r.ok ? r.json() : null)).then((d) => setSitef(d?.sitef ?? null)).catch(() => {});
     fetch('/api/pix').then((r) => (r.ok ? r.json() : null)).then((d) => setPixBanco(!!d?.ativo)).catch(() => {});
+    // Caixa já aberto (turno sem fechamento): não pede o troco inicial de novo
+    fetch('/api/caixa/turno').then((r) => (r.ok ? r.json() : null)).then((d) => d?.abertura && setIsStartupModalOpen(false)).catch(() => {});
     // NFC-e em contingência: transmite sozinho a cada minuto e quando a internet volta (Requisito III, II)
     const avisadas = new Set<string>();
     let filaParada = '';
@@ -1340,7 +1350,9 @@ ${avisoPendentes(fila.length)}`);
           showErrorToast('A nota saiu, mas o TEF não foi confirmado.', { description: `${e.message} Confira a transação no SiTEF: sem confirmação ela é desfeita.`, duration: Infinity }));
         void imprimirComprovantes(payments.flatMap((p) => p.comprovantes || []));
       }
+      const troco = round2(totalPago - total);
       novaVenda();
+      if (troco > 0) setTrocoFinal(troco);
       eanInputRef.current?.focus();
     } catch (err: any) {
       // O pedido nem chegou ao servidor (sem rede ou servidor fora do ar)
@@ -1356,6 +1368,12 @@ ${avisoPendentes(fila.length)}`);
   useEffect(() => {
     const handleKeyDown = (e: globalThis.KeyboardEvent) => {
       if (isStartupModalOpen) return; // a abertura de caixa trata as próprias teclas
+      // Troco da venda na tela: qualquer tecla volta para o caixa livre
+      if (trocoFinal !== null) {
+        e.preventDefault();
+        setTrocoFinal(null);
+        return;
+      }
       if (isStandby) {
         if (e.key === 'Enter' || e.key === 'Escape' || e.key === ' ') {
           e.preventDefault();
@@ -1497,7 +1515,7 @@ ${avisoPendentes(fila.length)}`);
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cart, total, isStandby, isCheckoutOpen, payments, etapa, isChangeModalOpen, tef, pix, sitef, paymentValue, paymentForm, isConsultaOpen, isNfceListOpen, isPrintSelected, cancelarItem, ajudaAberta, categoriaAberta, isStartupModalOpen]);
+  }, [trocoFinal, cart, total, isStandby, isCheckoutOpen, payments, etapa, isChangeModalOpen, tef, pix, sitef, paymentValue, paymentForm, isConsultaOpen, isNfceListOpen, isPrintSelected, cancelarItem, ajudaAberta, categoriaAberta, isStartupModalOpen]);
 
   /** Ajuda dos atalhos: qualquer tecla fecha (e não chega ao campo do EAN) */
   useEffect(() => {
@@ -1533,6 +1551,15 @@ ${avisoPendentes(fila.length)}`);
   return (
     <div className="h-[calc(100dvh-var(--teclado,0px))] w-screen bg-stone-100 flex flex-col font-sans text-stone-800 overflow-hidden relative">
       
+      {/* Troco da venda concluída, por cima do caixa livre até o operador teclar ou tocar */}
+      {trocoFinal !== null && (
+        <div className="absolute inset-0 bg-emerald-600 z-[110] flex flex-col items-center justify-center text-white cursor-pointer select-none" onClick={() => setTrocoFinal(null)}>
+          <p className="text-3xl md:text-4xl font-black tracking-widest opacity-90">TROCO</p>
+          <h1 className="text-7xl md:text-[140px] font-black tracking-tighter font-mono my-6">{formatCurrency(trocoFinal)}</h1>
+          <p className="text-2xl md:text-3xl font-medium animate-pulse opacity-90">Pressione qualquer tecla ou toque na tela para continuar</p>
+        </div>
+      )}
+
       {/* Standby / Caixa Livre Screen */}
       {isStandby && (
         <div className="absolute inset-0 bg-blue-600 z-[100] flex flex-col items-center justify-center text-white" onClick={() => { setIsStandby(false); setTimeout(() => eanInputRef.current?.focus(), 100); }}>
@@ -2407,6 +2434,7 @@ ${avisoPendentes(fila.length)}`);
                      {([
                        [RefreshCw, isSyncing ? 'Sincronizando…' : 'Sincronizar produtos', `${localProductsCount} produtos neste caixa`, () => syncProducts(), isSyncing],
                        [FileText, 'Notas emitidas', '', () => setIsNfceListOpen(true), false],
+                       [WalletCards, 'Caixa', 'Resumo, sangria, suprimento e fechamento', () => setResumoAberto(true), false],
                        [Package, 'Intermediadores', 'Pagamento e transação', () => setIsIntermediadoresOpen(true), false],
                        [ChefHat, 'Produção do dia', restaurante ? 'Preparados vendidos (NF-e 1.926)' : 'Só em filial de restaurante', () => setProducaoAberta(true), !restaurante],
                        [LayoutGrid, 'Mesas do salão', restaurante ? 'Cadastro das mesas e áreas' : 'Só em filial de restaurante', () => setSalaoAberto(true), !restaurante],
@@ -2829,6 +2857,7 @@ ${avisoPendentes(fila.length)}`);
         <Intermediadores onFechar={() => { setIsIntermediadoresOpen(false); carregarIntermediadores(); }} />
       )}
       {producaoAberta && <ProducaoDia onFechar={() => setProducaoAberta(false)} confirmar={askConfirm} />}
+      {resumoAberto && <ResumoCaixa icones={ICONE_PAGAMENTO} confirmar={askConfirm} onFechar={(fechou) => (setResumoAberto(false), fechou && setIsStartupModalOpen(true))} />}
       {salaoAberto && <Salao onFechar={() => setSalaoAberto(false)} confirmar={askConfirm} />}
 
 {/* Confirm Dialog */}
