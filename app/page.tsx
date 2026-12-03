@@ -2416,12 +2416,12 @@ ${avisoPendentes(fila.length)}`);
                            .then(() => toast.success('Porta da balança guardada neste computador.'))
                            .catch((e) => e?.name !== 'NotFoundError' && showErrorToast(e instanceof Error ? e.message : String(e))), !balancaDoCaixa()],
                        [Keyboard, tecladoLigado() ? 'Desligar o teclado virtual' : 'Ligar o teclado virtual', 'Para telas touch sem teclado', () => ligarTeclado(!tecladoLigado()), false],
-                       [Printer, 'Baixar o agente de impressão', 'Imprime direto, sem a janela do navegador', () => {
+                       [Printer, 'Baixar o Agente PDV', 'Imprime direto e lê a balança, sem o navegador',() => {
                          const a = document.createElement('a');
                          a.href = AGENTE_IMPRESSAO;
-                         a.download = 'BMImpressao.exe';
+                         a.download = 'AgentePDV.exe';
                          a.click();
-                         toast.info('Abra o BMImpressao.exe baixado neste computador.', { description: 'Ele se instala sozinho, fica perto do relógio e abre com o Windows. Na primeira impressão, libere o PDV na pergunta que aparece.', duration: 15000 });
+                         toast.info('Abra o AgentePDV.exe baixado neste computador.', { description: 'Ele se instala sozinho, fica perto do relógio e abre com o Windows. Na primeira impressão, libere o PDV na pergunta que aparece.', duration: 15000 });
                        }, false],
                        [telaCheia ? Minimize : Maximize, telaCheia ? 'Sair da tela cheia' : 'Tela cheia', 'Como o F11: esconde as barras do navegador', alternarTelaCheia, false],
                      ] as const).map(([Icone, nome, desc, acao, bloqueado], n) => (

@@ -1,9 +1,12 @@
-// BMsoft Impressão: agente do PDV que fica perto do relógio do Windows e imprime direto na impressora, sem a
+// BMsoft - Agente PDV: agente do PDV que fica perto do relógio do Windows e imprime direto na impressora, sem a
 // janela de impressão do navegador. O PDV (no navegador) manda o DANFE em PDF ou o comprovante TEF em texto para
-// http://127.0.0.1:17890/imprimir. Compilar com compilar.cmd (C# 5 do .NET Framework 4 que já vem no Windows).
+// http://127.0.0.1:17890/imprimir. Também lê a balança na porta COM (GET /peso), no lugar do Web Serial do navegador.
+// Compilar com compilar.cmd (C# 5 do .NET Framework 4 que já vem no Windows).
 //
-// Ao abrir fora da pasta do agente (o arquivo baixado), ele se copia para %LOCALAPPDATA%\BMsoft\Impressao, liga
+// Ao abrir fora da pasta do agente (o arquivo baixado), ele se copia para %LOCALAPPDATA%\BMsoft\AgentePDV, liga
 // com o Windows e abre a cópia. Cada site que pede para imprimir precisa ser liberado uma vez (pergunta na tela).
+// Até a 1.2.0 ele se chamava BMsoft Impressão (BMImpressao.exe em %LOCALAPPDATA%\BMsoft\Impressao): a instalação
+// encerra o antigo e traz a configuração dele (MigrarAntigo).
 
 using System;
 using System.Collections.Generic;
@@ -13,6 +16,7 @@ using System.Drawing.Imaging;
 using System.Drawing.Printing;
 using System.Drawing.Text;
 using System.IO;
+using System.IO.Ports;
 using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -29,13 +33,13 @@ using Windows.Storage.Streams;
 
 static class Agente
 {
-    const string VERSAO = "1.1.0";
+    const string VERSAO = "1.2.0";
     const int PORTA = 17890;
     const string CHAVE_RUN = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    const string NOME_RUN = "BMsoftImpressao";
+    const string NOME_RUN = "BMsoftAgentePDV";
 
-    static readonly string Pasta = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"BMsoft\Impressao");
-    static readonly string Instalado = Path.Combine(Pasta, "BMImpressao.exe");
+    static readonly string Pasta = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"BMsoft\AgentePDV");
+    static readonly string Instalado = Path.Combine(Pasta, "AgentePDV.exe");
     static readonly string ArqConfig = Path.Combine(Pasta, "config.txt");
 
     /** Vazio = impressora padrão do Windows */
@@ -49,6 +53,14 @@ static class Agente
     static bool corte = true;
     /** Abre a gaveta de dinheiro (ligada na impressora) quando o PDV pede, na venda com dinheiro */
     static bool gaveta = false;
+    /** Porta COM da balança; vazio = sem balança no agente (o PDV lê pelo Web Serial do navegador) */
+    static string balanca = "";
+    /** Velocidade (bauds) e formato da balança (bits de dados, paridade N/E/O, bits de parada): o manual da balança diz */
+    static int velocidade = 9600;
+    static string formato = "8N1";
+    static SerialPort serial;
+    // ponytail: uma leitura de balança por vez (um operador, uma balança)
+    static readonly object travaBalanca = new object();
     /** Sites liberados para imprimir (origem: https://endereco) */
     static readonly List<string> origens = new List<string>();
 
@@ -62,11 +74,11 @@ static class Agente
     static void Main(string[] args)
     {
         bool sozinho;
-        var mutex = new Mutex(true, "BMsoft.Impressao", out sozinho);
+        var mutex = new Mutex(true, "BMsoft.AgentePDV", out sozinho);
         if (!sozinho)
         {
-            MessageBox.Show("O BMsoft Impressão já está rodando (ícone perto do relógio).\n\nPara atualizar, clique com o botão direito no ícone, escolha Sair e abra este arquivo de novo.",
-                "BMsoft Impressão", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show("O BMsoft - Agente PDV já está rodando (ícone perto do relógio).\n\nPara atualizar, clique com o botão direito no ícone, escolha Sair e abra este arquivo de novo.",
+                "BMsoft - Agente PDV", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
 
@@ -76,12 +88,13 @@ static class Agente
             try
             {
                 Directory.CreateDirectory(Pasta);
+                MigrarAntigo();
                 File.Copy(atual, Instalado, true);
                 LigarComWindows(true);
             }
             catch (Exception e)
             {
-                MessageBox.Show("Não foi possível instalar o BMsoft Impressão:\n\n" + e.Message, "BMsoft Impressão", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Não foi possível instalar o BMsoft - Agente PDV:\n\n" + e.Message, "BMsoft - Agente PDV", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
             mutex.ReleaseMutex();
@@ -95,7 +108,7 @@ static class Agente
         dono = new Form { ShowInTaskbar = false, FormBorderStyle = FormBorderStyle.None, TopMost = true, Opacity = 0, StartPosition = FormStartPosition.Manual, Location = new Point(-3000, -3000), Size = new Size(1, 1) };
         IntPtr criar = dono.Handle; // a fila da interface (Invoke) precisa da janela criada
 
-        icone = new NotifyIcon { Icon = Icon.ExtractAssociatedIcon(Instalado), Text = "BMsoft Impressão", Visible = true, ContextMenuStrip = new ContextMenuStrip() };
+        icone = new NotifyIcon { Icon = Icon.ExtractAssociatedIcon(Instalado), Text = "BMsoft - Agente PDV", Visible = true, ContextMenuStrip = new ContextMenuStrip() };
         icone.ContextMenuStrip.Opening += (s, e) => MontarMenu(icone.ContextMenuStrip);
         MontarMenu(icone.ContextMenuStrip);
 
@@ -108,7 +121,7 @@ static class Agente
         }
         catch (Exception e)
         {
-            MessageBox.Show("A porta " + PORTA + " está em uso por outro programa:\n\n" + e.Message, "BMsoft Impressão", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show("A porta " + PORTA + " está em uso por outro programa:\n\n" + e.Message, "BMsoft - Agente PDV", MessageBoxButtons.OK, MessageBoxIcon.Error);
             icone.Visible = false;
             return;
         }
@@ -124,7 +137,7 @@ static class Agente
         }) { IsBackground = true }.Start();
 
         if (Array.IndexOf(args, "--instalado") >= 0)
-            icone.ShowBalloonTip(8000, "BMsoft Impressão instalado", "O PDV agora imprime direto na " + NomeImpressora() + ". Ele abre sozinho com o Windows.", ToolTipIcon.Info);
+            icone.ShowBalloonTip(8000, "BMsoft - Agente PDV instalado", "O PDV agora imprime direto na " + NomeImpressora() + ". Ele abre sozinho com o Windows.", ToolTipIcon.Info);
 
         Application.Run();
     }
@@ -145,6 +158,9 @@ static class Agente
             if (chave == "largura") largura = valor == "384" ? 384 : 576;
             if (chave == "corte") corte = valor != "0";
             if (chave == "gaveta") gaveta = valor == "1";
+            if (chave == "balanca") balanca = valor;
+            if (chave == "velocidade") int.TryParse(valor, out velocidade);
+            if (chave == "formato" && valor.Length == 3) formato = valor;
             if (chave == "origem" && valor != "") origens.Add(valor);
         }
     }
@@ -154,10 +170,31 @@ static class Agente
         var linhas = new List<string> {
             "impressora=" + impressora, "modo=" + (escpos ? "escpos" : "driver"), "rede=" + rede,
             "largura=" + largura, "corte=" + (corte ? "1" : "0"), "gaveta=" + (gaveta ? "1" : "0"),
+            "balanca=" + balanca, "velocidade=" + velocidade, "formato=" + formato,
         };
         lock (origens) foreach (string o in origens) linhas.Add("origem=" + o);
         Directory.CreateDirectory(Pasta);
         File.WriteAllLines(ArqConfig, linhas, Encoding.UTF8);
+    }
+
+    /**
+     * BMsoft Impressão (o agente até a 1.2.0, com outro nome): encerra (senão os dois brigam pela porta 17890), traz a
+     * configuração com os sites liberados, tira do início do Windows e apaga a pasta dele.
+     */
+    static void MigrarAntigo()
+    {
+        string antiga = Path.Combine(Path.GetDirectoryName(Pasta), "Impressao");
+        int eu = Process.GetCurrentProcess().Id;
+        foreach (Process p in Process.GetProcessesByName("BMImpressao"))
+            if (p.Id != eu)
+                try { p.Kill(); p.WaitForExit(5000); }
+                catch { /* já fechou */ }
+        string cfg = Path.Combine(antiga, "config.txt");
+        if (File.Exists(cfg) && !File.Exists(ArqConfig)) File.Copy(cfg, ArqConfig);
+        using (var k = Registry.CurrentUser.OpenSubKey(CHAVE_RUN, true))
+            if (k != null) k.DeleteValue("BMsoftImpressao", false);
+        try { if (Directory.Exists(antiga)) Directory.Delete(antiga, true); }
+        catch { /* fica a pasta, sem o agente ligado: não atrapalha */ }
     }
 
     static bool LigadoComWindows()
@@ -193,7 +230,7 @@ static class Agente
     static void MontarMenu(ContextMenuStrip menu)
     {
         menu.Items.Clear();
-        menu.Items.Add(new ToolStripMenuItem("BMsoft Impressão " + VERSAO) { Enabled = false });
+        menu.Items.Add(new ToolStripMenuItem("BMsoft - Agente PDV " + VERSAO) { Enabled = false });
         menu.Items.Add(new ToolStripSeparator());
 
         bool naRede = escpos && rede != "";
@@ -211,7 +248,7 @@ static class Agente
             var ip = new ToolStripMenuItem("Impressora de rede (IP)" + (naRede ? ": " + rede : "") + "…") { Checked = naRede };
             ip.Click += (s, e) =>
             {
-                string v = Microsoft.VisualBasic.Interaction.InputBox("IP da impressora na rede (porta 9100 se não informar):\n\nEx.: 192.168.0.50 ou 192.168.0.50:9100\n\nEm branco volta para a impressora do Windows.", "BMsoft Impressão", rede).Trim();
+                string v = Microsoft.VisualBasic.Interaction.InputBox("IP da impressora na rede (porta 9100 se não informar):\n\nEx.: 192.168.0.50 ou 192.168.0.50:9100\n\nEm branco volta para a impressora do Windows.", "BMsoft - Agente PDV", rede).Trim();
                 rede = v;
                 GravarConfig();
             };
@@ -244,12 +281,52 @@ static class Agente
             menu.Items.Add(abrir);
         }
 
+        var bal = new ToolStripMenuItem("Balança: " + (balanca != "" ? balanca : "nenhuma"));
+        bal.DropDownItems.Add(Opcao("Nenhuma (o PDV lê pelo navegador)", balanca == "", () => { balanca = ""; FecharBalanca(); }));
+        bal.DropDownItems.Add(new ToolStripSeparator());
+        foreach (string nome in SerialPort.GetPortNames())
+        {
+            string esta = nome;
+            bal.DropDownItems.Add(Opcao(nome, balanca == nome, () => { balanca = esta; FecharBalanca(); }));
+        }
+        if (balanca != "")
+        {
+            bal.DropDownItems.Add(new ToolStripSeparator());
+            var vel = new ToolStripMenuItem("Velocidade: " + velocidade);
+            foreach (int v in new[] { 2400, 4800, 9600, 19200 })
+            {
+                int esta = v;
+                vel.DropDownItems.Add(Opcao(v.ToString(), velocidade == v, () => { velocidade = esta; FecharBalanca(); }));
+            }
+            bal.DropDownItems.Add(vel);
+            var fmt = new ToolStripMenuItem("Formato: " + formato);
+            foreach (string v in new[] { "8N1", "7E1", "7O1", "8E1", "8O1" })
+            {
+                string esta = v;
+                fmt.DropDownItems.Add(Opcao(v, formato == v, () => { formato = esta; FecharBalanca(); }));
+            }
+            bal.DropDownItems.Add(fmt);
+            bal.DropDownItems.Add(new ToolStripSeparator());
+            var ler = new ToolStripMenuItem("Ler peso agora");
+            ler.Click += (s, e) => ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    string r = Encoding.ASCII.GetString(LerBalanca()).Trim('\x02', '\x03', '\r', '\n', ' ');
+                    Avisar("A balança respondeu: " + r + "\n(5 dígitos com 3 casas: 01250 = 1,250 kg; IIIII = instável)", ToolTipIcon.Info);
+                }
+                catch (Exception ex) { Avisar(ex.Message, ToolTipIcon.Error); }
+            });
+            bal.DropDownItems.Add(ler);
+        }
+        menu.Items.Add(bal);
+
         var teste = new ToolStripMenuItem("Imprimir teste");
         teste.Click += (s, e) => ThreadPool.QueueUserWorkItem(_ =>
         {
             try
             {
-                ImprimirTexto("BMsoft Impressão " + VERSAO + "\nTeste de impressão\n" + DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss") + "\nImpressora: " + NomeImpressora() + "\n\n" + new string('-', 40) + "\n1234567890123456789012345678901234567890\nÁÉÍÓÚ ÇÃÕ àéíóú çãõ");
+                ImprimirTexto("BMsoft - Agente PDV " + VERSAO + "\nTeste de impressão\n" + DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss") + "\nImpressora: " + NomeImpressora() + "\n\n" + new string('-', 40) + "\n1234567890123456789012345678901234567890\nÁÉÍÓÚ ÇÃÕ àéíóú çãõ");
             }
             catch (Exception ex)
             {
@@ -276,7 +353,7 @@ static class Agente
 
     static void Avisar(string texto, ToolTipIcon tipo)
     {
-        dono.BeginInvoke(new Action(() => icone.ShowBalloonTip(8000, "BMsoft Impressão", texto, tipo)));
+        dono.BeginInvoke(new Action(() => icone.ShowBalloonTip(8000, "BMsoft - Agente PDV", texto, tipo)));
     }
 
     // ===================== HTTP =====================
@@ -307,7 +384,25 @@ static class Agente
             if (req.HttpMethod == "GET" && caminho == "/status")
             {
                 Responder(resp, 200, "{\"ok\":true,\"versao\":\"" + VERSAO + "\",\"impressora\":" + Json(NomeImpressora()) +
-                    ",\"modo\":\"" + (escpos ? "escpos" : "driver") + "\",\"largura\":" + largura + "}");
+                    ",\"modo\":\"" + (escpos ? "escpos" : "driver") + "\",\"largura\":" + largura + ",\"balanca\":" + Json(balanca) + "}");
+                return;
+            }
+            if (req.HttpMethod == "GET" && caminho == "/peso")
+            {
+                // 404: o PDV entende como "sem balança no agente" e lê pelo navegador (como no agente antigo, sem a rota)
+                if (balanca == "") { Responder(resp, 404, "{\"error\":\"Sem balança no agente.\"}"); return; }
+                if (!Liberado(origem)) { Responder(resp, 403, "{\"error\":\"Este site não foi liberado no BMsoft - Agente PDV deste computador.\"}"); return; }
+                try
+                {
+                    byte[] lido = LerBalanca();
+                    var sb = new StringBuilder("{\"bytes\":[");
+                    for (int i = 0; i < lido.Length; i++) sb.Append(i > 0 ? "," : "").Append(lido[i]);
+                    Responder(resp, 200, sb.Append("]}").ToString());
+                }
+                catch (Exception e)
+                {
+                    Responder(resp, 500, "{\"error\":" + Json(e.Message) + "}");
+                }
                 return;
             }
             if (req.HttpMethod != "POST" || (caminho != "/imprimir" && caminho != "/gaveta"))
@@ -380,8 +475,8 @@ static class Agente
         {
             lock (origens) if (origens.Contains(origem)) return true;
             bool sim = (bool)dono.Invoke(new Func<bool>(() => MessageBox.Show(dono,
-                "O site abaixo quer imprimir direto na impressora deste computador:\n\n" + origem + "\n\nÉ o PDV da sua empresa? Libere só se reconhecer o endereço.",
-                "BMsoft Impressão", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes));
+                "O site abaixo quer usar a impressora e a balança deste computador:\n\n" + origem + "\n\nÉ o PDV da sua empresa? Libere só se reconhecer o endereço.",
+                "BMsoft - Agente PDV", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes));
             if (!sim) return false;
             lock (origens) origens.Add(origem);
             GravarConfig();
@@ -625,6 +720,75 @@ static class Agente
     static extern bool EndPagePrinter(IntPtr h);
     [DllImport("winspool.drv", SetLastError = true)]
     static extern bool WritePrinter(IntPtr h, byte[] dados, int qtd, out int escritos);
+
+    // ===================== Balança =====================
+
+    /**
+     * Uma leitura, protocolo ENQ → STX peso ETX (Toledo, Filizola, Elgin e compatíveis): devolve a resposta crua
+     * (até o ETX ou o fim de linha) e o PDV interpreta e repete enquanto estiver instável, igual ao Web Serial.
+     * Porta, velocidade e formato são os do menu do agente; a porta fica aberta entre as leituras (fecha ao mudar).
+     */
+    static byte[] LerBalanca()
+    {
+        string semResposta = "A balança não respondeu: confira o cabo, a porta (" + balanca + "), a velocidade e o formato no menu do BMsoft - Agente PDV.";
+        lock (travaBalanca)
+        {
+            try
+            {
+                if (serial == null || !serial.IsOpen)
+                {
+                    int bits = formato[0] == '7' ? 7 : 8;
+                    Parity paridade = formato[1] == 'E' ? Parity.Even : formato[1] == 'O' ? Parity.Odd : Parity.None;
+                    StopBits parada = formato[2] == '2' ? StopBits.Two : StopBits.One;
+                    serial = new SerialPort(balanca, velocidade, paridade, bits, parada) { ReadTimeout = 800, WriteTimeout = 800 };
+                    serial.Open();
+                }
+                serial.DiscardInBuffer();
+                serial.Write(new byte[] { 0x05 }, 0, 1);
+                var lido = new List<byte>();
+                try
+                {
+                    for (;;)
+                    {
+                        int b = serial.ReadByte();
+                        lido.Add((byte)b);
+                        if (b == 0x03) break;
+                        if ((b == 0x0D || b == 0x0A) && lido.Exists(x => x >= 0x30)) break;
+                    }
+                }
+                catch (TimeoutException) { }
+                if (lido.Count == 0) throw new Exception(semResposta);
+                return lido.ToArray();
+            }
+            catch (TimeoutException)
+            {
+                // Nem o ENQ saiu (porta sem nada ligado, controle de fluxo travado): fecha para reabrir na próxima
+                FecharBalanca();
+                throw new Exception(semResposta);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                FecharBalanca();
+                throw new Exception("A porta " + balanca + " da balança está em uso por outro programa.");
+            }
+            catch (IOException e)
+            {
+                // Cabo solto ou porta que sumiu (USB-serial desligado): fecha para reabrir na próxima
+                FecharBalanca();
+                throw new Exception("Não foi possível ler a balança na " + balanca + ": " + e.Message.Trim());
+            }
+        }
+    }
+
+    static void FecharBalanca()
+    {
+        lock (travaBalanca)
+        {
+            try { if (serial != null) serial.Close(); }
+            catch { }
+            serial = null;
+        }
+    }
 
     // ===================== PDF pelo Windows (Windows.Data.Pdf) =====================
 

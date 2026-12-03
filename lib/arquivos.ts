@@ -35,8 +35,8 @@ export function imprimirNoFrame(conteudo: { src: string } | { html: string }): P
   });
 }
 
-/** BMsoft Impressão: agente instalado no caixa (agente/, baixado pelo menu Mais) que imprime sem a janela do navegador */
-export const AGENTE_IMPRESSAO = '/agente/BMImpressao.exe';
+/** BMsoft - Agente PDV: agente instalado no caixa (agente/, baixado pelo menu Mais) que imprime sem a janela do navegador */
+export const AGENTE_IMPRESSAO = '/agente/AgentePDV.exe';
 
 /**
  * Manda ao agente (PDF do DANFE ou texto do comprovante). false = sem agente, site não liberado nele, impressora
@@ -45,7 +45,7 @@ export const AGENTE_IMPRESSAO = '/agente/BMImpressao.exe';
 export async function peloAgente(corpo: Blob, tipo: 'application/pdf' | 'text/plain; charset=utf-8' | 'application/octet-stream'): Promise<boolean> {
   try {
     const r = await fetch('http://127.0.0.1:17890/imprimir', { method: 'POST', headers: { 'Content-Type': tipo }, body: corpo });
-    if (!r.ok && r.status !== 415) console.warn('BMsoft Impressão:', await erroDe(r));
+    if (!r.ok && r.status !== 415) console.warn('BMsoft - Agente PDV:', await erroDe(r));
     return r.ok;
   } catch {
     return false; // agente não instalado ou fechado

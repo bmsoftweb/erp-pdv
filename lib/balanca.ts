@@ -5,6 +5,9 @@
  * com o peso em 5 dígitos, 3 casas (01250 = 1,250 kg), ou IIIII (instável), NNNNN (negativo), SSSSS (sobrecarga).
  * Liga, velocidade e formato vêm do cadastro do caixa (pdv_caixas.balanca*); a porta COM é escolhida uma vez neste
  * computador (Mais → Configurar balança) e o navegador guarda a permissão.
+ * Com a balança escolhida no BMsoft - Agente PDV (agente/), a leitura vai por ele (GET /peso), com porta, velocidade e
+ * formato do menu do agente; o Web Serial fica de reserva para quando o agente estiver fechado, for antigo ou não tiver
+ * balança. O cadastro do caixa continua dizendo se o caixa tem balança.
  */
 
 export interface ConfigBalanca {
@@ -58,7 +61,7 @@ async function abrir(cfg: ConfigBalanca) {
   if (porta?.readable) return porta;
   if (!temWebSerial()) throw new Error('Este navegador não lê a balança: use o Chrome ou o Edge.');
   const [p] = await serial().getPorts();
-  if (!p) throw new Error('Balança sem porta escolhida neste computador: Mais → Configurar balança.');
+  if (!p) throw new Error('Balança sem porta escolhida neste computador: Mais → Configurar balança (ou no ícone do BMsoft - Agente PDV).');
   const f = cfg.formato.toUpperCase();
   await p.open({
     baudRate: cfg.velocidade,
@@ -119,6 +122,35 @@ async function umaLeitura(p: any, ms: number): Promise<Uint8Array> {
   return new Uint8Array(lido);
 }
 
+/**
+ * Uma leitura pelo agente: resposta crua da balança. null = agente fechado, antigo (sem a rota) ou sem balança
+ * escolhida nele, e vale o Web Serial. Com a balança no agente, o erro dele é o erro da leitura (a porta é dele).
+ */
+async function peloAgente(): Promise<Uint8Array | null> {
+  let r: Response;
+  try {
+    // 15 s: na primeira vez o agente pergunta na tela se libera o site
+    r = await fetch('http://127.0.0.1:17890/peso', { signal: AbortSignal.timeout(15000) });
+  } catch {
+    return null;
+  }
+  if (r.status === 404) return null;
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'O BMsoft - Agente PDV não leu a balança.');
+  return new Uint8Array(d.bytes);
+}
+
+/** Uma leitura pelo Web Serial do navegador */
+async function pelaSerial(cfg: ConfigBalanca): Promise<Uint8Array> {
+  try {
+    return await umaLeitura(await abrir(cfg), 800);
+  } catch (e: any) {
+    // Porta caiu (cabo solto, outro programa): fecha para reabrir na próxima
+    if (e?.name === 'NetworkError' || e?.name === 'InvalidStateError') await fechar();
+    throw e;
+  }
+}
+
 let fila: Promise<unknown> = Promise.resolve();
 
 /** Peso em kg. Instável: tenta de novo por até 3 s (o cliente ainda mexendo na sacola) */
@@ -126,16 +158,8 @@ export function lerPeso(cfg: ConfigBalanca): Promise<number> {
   const leitura = fila.then(async () => {
     const fim = Date.now() + 3000;
     for (;;) {
-      let p;
-      try {
-        p = await abrir(cfg);
-        const peso = interpretar(await umaLeitura(p, 800));
-        if (peso !== 'instavel') return peso;
-      } catch (e: any) {
-        // Porta caiu (cabo solto, outro programa): fecha para reabrir na próxima
-        if (e?.name === 'NetworkError' || e?.name === 'InvalidStateError') await fechar();
-        throw e;
-      }
+      const peso = interpretar((await peloAgente()) ?? (await pelaSerial(cfg)));
+      if (peso !== 'instavel') return peso;
       if (Date.now() > fim) throw new Error('Peso instável: espere a balança parar e leia de novo.');
       await new Promise((r) => setTimeout(r, 300));
     }

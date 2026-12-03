@@ -2,6 +2,11 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.26 — 2026-12-02
+
+- Agente de impressão renomeado para **BMsoft - Agente PDV** (1.2.0): `AgentePDV.exe`, instalado em `%LOCALAPPDATA%\BMsoft\AgentePDV`. Ao instalar, encerra o antigo BMImpressao.exe, traz a configuração dele (impressora, gaveta, sites liberados), tira do início do Windows e apaga a pasta antiga.
+- Balança pelo agente: no menu do ícone, Balança com a porta COM, velocidade, formato e "Ler peso agora". O PDV lê o peso pelo agente (`GET /peso`) e, sem agente ou sem balança nele, pelo Web Serial do navegador como antes. Peso continua capturado, nunca digitado (Teste 17 do PAF).
+
 ## 0.1.25 — 2026-12-02
 
 - Finalização da venda em modal com abas (Cliente e ajustes / Pagamento / Valor recebido; Enter avança, Esc volta), tamanho fixo e em duas colunas: à direita o resumo e os pagamentos lançados (botão Remover), sem rolar a tela.
