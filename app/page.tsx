@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, KeyboardEvent } from 'react';
-import { ShoppingCart, Search, Plus, Trash2, Printer, CheckCircle, RefreshCw, Database, Menu, FileText, X, Package, LogOut, MoreHorizontal, Keyboard, Monitor, Scale, UserRound, Maximize, Minimize, Utensils, ChefHat, LayoutGrid, Banknote, ScrollText, CreditCard, WalletCards, Store, ShoppingBasket, Gift, Fuel, Barcode, Landmark, QrCode, Wallet, BadgePercent, HandCoins, CircleHelp, type LucideIcon } from 'lucide-react';
+import { ShoppingCart, Search, Plus, Trash2, Printer, CheckCircle, RefreshCw, Database, Menu, FileText, X, Package, LogOut, MoreHorizontal, Keyboard, Monitor, Scale, UserRound, Maximize, Minimize, Utensils, ChefHat, LayoutGrid, Banknote, ScrollText, CreditCard, WalletCards, Store, ShoppingBasket, Gift, Fuel, Barcode, Landmark, QrCode, Wallet, BadgePercent, HandCoins, CircleHelp, MonitorPause, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { dataHoraSql, dataSql, prazoContingencia } from '@/lib/dataHora';
 import { MEIOS_PAGAMENTO, nomeMeioPagamento, totalDoItem, modeloDoDocumento, digitos, cpfValido, cnpjValido } from '@/lib/fiscal';
@@ -2393,7 +2393,8 @@ ${avisoPendentes(fila.length)}`);
                disabled={cart.length > 0}
                className={BOTAO_SECUNDARIO}
              >
-                                Caixa Livre (F4)
+                <MonitorPause size={18} />
+                Caixa Livre (F4)
              </button>
            </div>
            

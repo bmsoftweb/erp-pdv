@@ -2,6 +2,10 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.36 — 2026-12-03
+
+- Tela de venda: o botão Caixa Livre (F4) da coluna Funções ganhou ícone (monitor em pausa), como os outros.
+
 ## 0.1.35 — 2026-12-03
 
 - Botões: letra no mínimo de 14 px (o tamanho das funções da tela de venda) em todo o PDV, inclusive nos diálogos; os maiores continuam como estavam.
