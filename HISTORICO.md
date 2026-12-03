@@ -2,6 +2,13 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.40 — 2026-12-03
+
+- Garçom: sem o "MENU FISCAL INACESSÍVEL NESTA TELA" (não é a tela do caixa); o "AGUARDE A EMISSÃO DO DOCUMENTO FISCAL" continua (Requisito XIII, § 3º).
+- Garçom: botões do rodapé da tela de mesas só com ícones, numa linha (o nome fica na dica).
+- Garçom: sem valores na tela, só quantidades (lista de abertas, mapa, itens da conta e lançamento); a pré-conta impressa continua com os valores.
+- Mapa do salão: as comandas abertas aparecem abaixo das mesas, separadas por uma linha, no mesmo formato; no garçom mostram a mesa da comanda.
+
 ## 0.1.39 — 2026-12-03
 
 - Garçom (celular): tudo em tela cheia; mesas, lançamento, transferência e confirmações ocupam a tela abaixo do cabeçalho.

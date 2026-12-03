@@ -228,11 +228,12 @@ const centavos = (v: number) => Math.round(v * 100) / 100;
 
 /** Contas abertas da filial com o total (tela de mesas e Menu Fiscal "Mesas Abertas": XIII e Requisito VI, V) */
 export async function contasAbertas(c: Con, empresa: number) {
-  const [contas] = await c.query("SELECT id, tipo, numero, DATE_FORMAT(aberta_em, '%Y-%m-%d %H:%i:%s') AS aberta_em FROM pdv_contas WHERE empresa_id = ? AND situacao = 'A' ORDER BY aberta_em, numero", [empresa]);
+  // SELECT *: a mesa da comanda só existe depois do extras/2026-12-03_pdv_contas_mesa.sql
+  const [contas] = await c.query("SELECT *, DATE_FORMAT(aberta_em, '%Y-%m-%d %H:%i:%s') AS aberta_em FROM pdv_contas WHERE empresa_id = ? AND situacao = 'A' ORDER BY pdv_contas.aberta_em, pdv_contas.numero", [empresa]);
   const itens = await itensAbertos(c, empresa);
   return contas.map((t: any) => {
     const meus = itens.filter((i: any) => i.contaId === Number(t.id));
-    return { id: Number(t.id), tipo: t.tipo, numero: t.numero, abertaEm: t.aberta_em, itens: meus.length, total: centavos(meus.reduce((s: number, i: any) => s + i.valorTotal, 0)) };
+    return { id: Number(t.id), tipo: t.tipo, numero: t.numero, mesa: t.mesa ?? '', abertaEm: t.aberta_em, itens: meus.length, total: centavos(meus.reduce((s: number, i: any) => s + i.valorTotal, 0)) };
   });
 }
 

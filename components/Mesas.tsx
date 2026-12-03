@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRightLeft, Ban, LayoutGrid, Minus, Plus, Printer, RefreshCw, Undo2, Utensils } from 'lucide-react';
+import { ArrowRightLeft, Ban, LayoutGrid, LogOut, Minus, Plus, Printer, RefreshCw, Undo2, Utensils } from 'lucide-react';
 import { toast } from 'sonner';
 import { Janela, BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from './Janela';
 import { INPUT_CLASS, LABEL_CLASS } from './campos';
@@ -37,7 +37,8 @@ export interface ItemConta {
 }
 /** mesa: na comanda, a mesa onde o cliente está (entrega do pedido; aparece na cozinha) */
 export interface Conta { id: number; tipo: 'M' | 'C'; numero: string; mesa?: string; abertaEm: string; itens: ItemConta[]; total: number }
-interface Resumo { id: number; tipo: 'M' | 'C'; numero: string; abertaEm: string; itens: number; total: number }
+interface Resumo { id: number; tipo: 'M' | 'C'; numero: string; mesa?: string; abertaEm: string; itens: number; total: number }
+const GRADE_MAPA = 'grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2';
 
 /** Toda tela com itens de conta aberta, menos a de emissão (Requisito XIII, § 3º) */
 export const AVISO_CONTA = 'AGUARDE A EMISSÃO DO DOCUMENTO FISCAL';
@@ -98,7 +99,10 @@ async function imprimirPreConta(c: Conta) {
   await imprimirTexto(textoPreConta(c, `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`));
 }
 
-/** garcom: celular do garçom; ler a comanda/mesa pela câmera já vai para o lançamento, e a comanda pede a mesa */
+/**
+ * garcom: celular do garçom; ler a comanda/mesa pela câmera já vai para o lançamento, a comanda pede a mesa, os botões
+ * do rodapé são só ícones e não aparece valor (só quantidades; a pré-conta impressa continua com os valores)
+ */
 export function Mesas({ onFechar, onFecharConta, garcom }: { onFechar: () => void; onFecharConta?: (c: Conta, contestados: boolean) => void; garcom?: boolean }) {
   const [abertas, setAbertas] = useState<Resumo[]>([]);
   const [numero, setNumero] = useState('');
@@ -186,6 +190,31 @@ export function Mesas({ onFechar, onFecharConta, garcom }: { onFechar: () => voi
   }} onErro={setErro} /></>);
 
   const contestados = conta?.itens.filter((i) => i.contestado).length ?? 0;
+  const comandas = abertas.filter((a) => a.tipo === 'C');
+  /** Quadrinho do mapa: aberta = âmbar com a luz acesa e o total (no garçom, os itens, ou a mesa da comanda) */
+  const cartao = (numero: string, aberta: Resumo | undefined, livreTexto: string, dica: string, onClick: () => void, mesa?: string) => (
+    <button
+      key={numero}
+      type="button"
+      title={dica || undefined}
+      onClick={onClick}
+      className={`relative rounded-lg border px-2 py-2 text-left cursor-pointer transition-colors ${aberta ? 'bg-amber-50 border-amber-300 hover:bg-amber-100' : 'bg-emerald-50/60 border-emerald-200 hover:bg-emerald-100'}`}
+    >
+      {/* Ocupada: luzinha vermelha neon acesa no canto */}
+      {aberta && (
+        <span aria-hidden className="absolute top-2 right-2 size-2.5">
+          <span className="absolute inset-0 rounded-full bg-red-500 opacity-60 animate-ping" />
+          <span className="absolute inset-0 rounded-full bg-red-500 shadow-[0_0_4px_1px_#ef4444,0_0_12px_3px_rgba(239,68,68,.55)]" />
+        </span>
+      )}
+      <span className="block text-lg font-black text-stone-900 leading-tight truncate pr-3">{numero}</span>
+      <span className="block text-[11px] truncate text-stone-500">
+        {!aberta ? livreTexto : garcom ? (mesa ? `Mesa ${mesa}` : `${aberta.itens} ${aberta.itens === 1 ? 'item' : 'itens'}`) : moeda(aberta.total)}
+      </span>
+    </button>
+  );
+  const BOTAO_RODAPE = garcom ? `${BOTAO_SECUNDARIO} px-3!` : BOTAO_SECUNDARIO;
+  const rotulo = (texto: string) => (garcom ? null : <span>{texto}</span>);
   const normais = (conta?.itens.length ?? 0) - contestados;
 
   return (
@@ -202,13 +231,18 @@ export function Mesas({ onFechar, onFecharConta, garcom }: { onFechar: () => voi
             )}
             <button type="button" data-auxiliar className={`${BOTAO_SECUNDARIO} px-3!`} title="Atualizar" onClick={() => void listar()}><RefreshCw size={20} /></button>
           </span>
-          <button type="button" className={BOTAO_SECUNDARIO} onClick={onFechar}>Sair (Esc)</button>
-          {atual && <button type="button" className={BOTAO_SECUNDARIO} onClick={() => setTela('lancar')}><Plus size={16} /> Lançar item</button>}
-          {conta && <button type="button" className={BOTAO_SECUNDARIO} onClick={() => { setItem(null); setTela('transferir'); }}><ArrowRightLeft size={16} /> Transferir {nomeConta(conta.tipo).toLowerCase()}</button>}
+          {/* Garçom (celular): só os ícones, numa linha; o nome fica na dica */}
+          <button type="button" className={BOTAO_RODAPE} title={garcom ? 'Sair' : undefined} onClick={onFechar}>{garcom ? <LogOut size={20} /> : 'Sair (Esc)'}</button>
+          {atual && <button type="button" className={BOTAO_RODAPE} title={garcom ? 'Lançar item' : undefined} onClick={() => setTela('lancar')}><Plus size={garcom ? 20 : 16} />{rotulo('Lançar item')}</button>}
+          {conta && (
+            <button type="button" className={BOTAO_RODAPE} title={garcom ? `Transferir ${nomeConta(conta.tipo).toLowerCase()}` : undefined} onClick={() => { setItem(null); setTela('transferir'); }}>
+              <ArrowRightLeft size={garcom ? 20 : 16} />{rotulo(`Transferir ${nomeConta(conta.tipo).toLowerCase()}`)}
+            </button>
+          )}
           {conta && normais > 0 && (
-            <button type="button" className={BOTAO_SECUNDARIO} title="Pré-conta" data-dica-desc="Conferência impressa para o cliente, com o aviso e sem dados de documento fiscal"
+            <button type="button" className={BOTAO_RODAPE} title="Pré-conta" data-dica-desc="Conferência impressa para o cliente, com o aviso e sem dados de documento fiscal"
               onClick={() => imprimirPreConta(conta).catch((e) => setErro(e?.message || String(e)))}>
-              <Printer size={16} /> Pré-conta
+              <Printer size={garcom ? 20 : 16} />{rotulo('Pré-conta')}
             </button>
           )}
           {onFecharConta && conta && contestados > 0 && (
@@ -266,7 +300,7 @@ export function Mesas({ onFechar, onFecharConta, garcom }: { onFechar: () => voi
               >
                 <span className="flex justify-between font-bold text-stone-800 text-sm">
                   <span>{nomeConta(a.tipo)} {a.numero}</span>
-                  <span>{moeda(a.total)}</span>
+                  {!garcom && <span>{moeda(a.total)}</span>}
                 </span>
                 <span className="text-stone-400">{dataHora(a.abertaEm)} · {a.itens} {a.itens === 1 ? 'item' : 'itens'}</span>
               </button>
@@ -276,40 +310,30 @@ export function Mesas({ onFechar, onFecharConta, garcom }: { onFechar: () => voi
         </div>
 
         <div ref={detalhe} className="flex-1 min-w-0 flex flex-col scroll-mt-2">
-          {!atual && !salao.length && <p className="m-auto text-sm text-stone-400">Digite o número ou escolha uma das abertas.</p>}
-          {/* Mapa do salão: verde livre, âmbar ocupada (com o total); tocar abre a mesa */}
-          {!atual && salao.length > 0 && (
+          {!atual && !salao.length && !comandas.length && <p className="m-auto text-sm text-stone-400">Digite o número ou escolha uma das abertas.</p>}
+          {/* Mapa: mesas do salão (verde livre, âmbar ocupada) e, abaixo de uma linha, as comandas abertas; tocar abre */}
+          {!atual && (salao.length > 0 || comandas.length > 0) && (
             <div className="space-y-4">
               {[...new Set(salao.map((m) => m.area))].map((area) => (
                 <div key={area}>
                   <p className="text-xs font-semibold text-stone-500 mb-2">{area || 'Mesas'}</p>
-                  <div className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2">
+                  <div className={GRADE_MAPA}>
                     {salao.filter((m) => m.area === area).map((m) => {
                       const aberta = abertas.find((a) => a.tipo === 'M' && a.numero === m.numero);
-                      return (
-                        <button
-                          key={m.numero}
-                          type="button"
-                          title={m.nome || undefined}
-                          onClick={() => (setTipo('M'), void abrir(m.numero))}
-                          className={`relative rounded-lg border px-2 py-2 text-left cursor-pointer transition-colors ${aberta ? 'bg-amber-50 border-amber-300 hover:bg-amber-100' : 'bg-emerald-50/60 border-emerald-200 hover:bg-emerald-100'}`}
-                        >
-                          {/* Ocupada: luzinha vermelha neon acesa no canto */}
-                          {aberta && (
-                            <span aria-hidden className="absolute top-2 right-2 size-2.5">
-                              <span className="absolute inset-0 rounded-full bg-red-500 opacity-60 animate-ping" />
-                              <span className="absolute inset-0 rounded-full bg-red-500 shadow-[0_0_4px_1px_#ef4444,0_0_12px_3px_rgba(239,68,68,.55)]" />
-                            </span>
-                          )}
-                          <span className="block text-lg font-black text-stone-900 leading-tight">{m.numero}</span>
-                          <span className="block text-[11px] truncate text-stone-500">{aberta ? moeda(aberta.total) : m.nome || 'Livre'}</span>
-                        </button>
-                      );
+                      return cartao(m.numero, aberta, m.nome || 'Livre', m.nome, () => (setTipo('M'), void abrir(m.numero)));
                     })}
                   </div>
                 </div>
               ))}
-              <p className="text-[11px] text-stone-400">Verde: livre · Âmbar: ocupada. Toque na mesa para abrir.</p>
+              {comandas.length > 0 && (
+                <div className={salao.length ? 'border-t border-stone-200 pt-4' : ''}>
+                  <p className="text-xs font-semibold text-stone-500 mb-2">Comandas</p>
+                  <div className={GRADE_MAPA}>
+                    {comandas.map((c) => cartao(c.numero, c, '', c.mesa ? `Mesa ${c.mesa}` : '', () => void abrir(c.numero), c.mesa))}
+                  </div>
+                </div>
+              )}
+              <p className="text-[11px] text-stone-400">{salao.length ? 'Verde: livre · Âmbar: ocupada. ' : ''}Toque para abrir.</p>
             </div>
           )}
           {livre && !conta && (
@@ -325,7 +349,7 @@ export function Mesas({ onFechar, onFecharConta, garcom }: { onFechar: () => voi
                   <p className="text-lg font-bold text-stone-900">{nomeConta(conta.tipo)} {conta.numero}{conta.mesa && <span className="font-semibold text-stone-500"> · Mesa {conta.mesa}</span>}</p>
                   <p className="text-xs text-stone-500">Aberta em {dataHora(conta.abertaEm)}</p>
                 </div>
-                <p className="text-2xl font-bold text-stone-900">{moeda(conta.total)}</p>
+                {!garcom && <p className="text-2xl font-bold text-stone-900">{moeda(conta.total)}</p>}
               </div>
               {/* Requisito XIII, § 3º */}
               <p className="mb-3 py-2 rounded-lg bg-amber-100 border border-amber-300 text-center text-sm font-black tracking-wide text-amber-900">{AVISO_CONTA}</p>
@@ -335,8 +359,8 @@ export function Mesas({ onFechar, onFecharConta, garcom }: { onFechar: () => voi
                     <tr className="[&>th]:px-2 [&>th]:py-2 [&>th]:font-semibold [&>th]:border-b [&>th]:border-stone-200">
                       <th className="text-left">Item</th>
                       <th className="text-right">Qtd</th>
-                      <th className="text-right">Unitário</th>
-                      <th className="text-right">Total</th>
+                      {!garcom && <th className="text-right">Unitário</th>}
+                      {!garcom && <th className="text-right">Total</th>}
                       <th className="text-center">Lançado</th>
                       <th className="text-center w-24">Ações</th>
                     </tr>
@@ -351,8 +375,8 @@ export function Mesas({ onFechar, onFecharConta, garcom }: { onFechar: () => voi
                           {i.contestado && <span className="block text-[11px] text-rose-700">Contestado: {i.contestado.motivo}</span>}
                         </td>
                         <td className="text-right font-mono">{qtdTexto(i.quantidade, i.unidade)} {i.unidade.toLowerCase()}</td>
-                        <td className="text-right font-mono">{moeda(i.valorUnitario)}</td>
-                        <td className="text-right font-mono font-semibold">{moeda(i.valorTotal)}</td>
+                        {!garcom && <td className="text-right font-mono">{moeda(i.valorUnitario)}</td>}
+                        {!garcom && <td className="text-right font-mono font-semibold">{moeda(i.valorTotal)}</td>}
                         <td className="text-center text-stone-500">{dataHora(i.lancadoEm).slice(11)}{i.usuario && <span className="block text-[10px]">{i.usuario}</span>}</td>
                         <td className="text-center whitespace-nowrap">
                           <button type="button" className={`${ICONE} text-blue-600 hover:bg-blue-50`} title="Transferir" data-dica-desc="Leva o item (ou parte dele) para outra mesa ou comanda" onClick={() => { setItem(i); setTela('transferir'); }}>
@@ -568,7 +592,7 @@ function Lancar({ numero, tipo, mesaAtual, garcom, onVoltar, onLancado, onErro }
                         >
                           <Foto src={p.foto} />
                           <span className="text-xs font-bold text-stone-900 uppercase leading-tight line-clamp-2 min-h-[2.5em]">{p.nome}</span>
-                          <span className="text-sm font-black text-blue-700">{moeda(Number(p.preco_venda))}{porKg(p) ? '/kg' : ''}</span>
+                          {!garcom && <span className="text-sm font-black text-blue-700">{moeda(Number(p.preco_venda))}{porKg(p) ? '/kg' : ''}</span>}
                         </button>
                         {q !== undefined && (
                           <>
@@ -598,7 +622,7 @@ function Lancar({ numero, tipo, mesaAtual, garcom, onVoltar, onLancado, onErro }
                 <div key={p.id} className="px-3 py-2 flex items-center gap-2">
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-semibold text-stone-800 truncate">{p.nome}</p>
-                    <p className="text-[11px] text-stone-500">{moeda(Number(p.preco_venda))}{porKg(p) ? '/kg' : ''} · {moeda((Number(qtd) || 0) * Number(p.preco_venda))}</p>
+                    {!garcom && <p className="text-[11px] text-stone-500">{moeda(Number(p.preco_venda))}{porKg(p) ? '/kg' : ''} · {moeda((Number(qtd) || 0) * Number(p.preco_venda))}</p>}
                   </div>
                   <button type="button" title="Tirar 1" onClick={() => tirar(p)} className={`${BOLA} border border-stone-300 bg-white text-stone-700 hover:bg-red-50 hover:text-red-600`}>
                     <Minus size={14} />
@@ -622,7 +646,7 @@ function Lancar({ numero, tipo, mesaAtual, garcom, onVoltar, onLancado, onErro }
               ))}
               {!pedido.length && <p className="px-3 py-6 text-center text-xs text-stone-400">Toque nos produtos para montar o pedido.</p>}
             </div>
-            {pedido.length > 0 && (
+            {pedido.length > 0 && !garcom && (
               <p className="px-3 py-2 border-t border-stone-200 flex justify-between text-sm font-bold text-stone-800">
                 <span>Total</span>
                 <span>{moeda(total)}</span>

@@ -113,8 +113,11 @@ export function Janela({ titulo, onFechar, children, largura = 'max-w-lg', rodap
   );
 }
 
-/** Aviso no pé dos diálogos que cobrem a tela do caixa (Requisito VI, § 1º, do PAF-NFC-e) */
-export const AvisoMenuFiscal = () => (
+/**
+ * Aviso no pé dos diálogos que cobrem a tela do caixa (Requisito VI, § 1º, do PAF-NFC-e). No celular do garçom
+ * (/garcom) não: lá não é a tela do caixa.
+ */
+export const AvisoMenuFiscal = () => location.pathname.startsWith('/garcom') ? null : (
   <SoComPaf>
     <p className="aviso-menu-fiscal absolute bottom-3 inset-x-0 text-center text-[10px] font-black tracking-widest text-white/70 pointer-events-none">MENU FISCAL INACESSÍVEL NESTA TELA</p>
   </SoComPaf>
