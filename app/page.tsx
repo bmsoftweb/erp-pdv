@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, KeyboardEvent } from 'react';
-import { ShoppingCart, Search, Plus, Trash2, Printer, CheckCircle, RefreshCw, Database, Menu, ChevronUp, ChevronDown, FileText, X, Package, LogOut, MoreHorizontal, Keyboard, Monitor, Scale, UserRound, Maximize, Minimize, Utensils, ChefHat, LayoutGrid, Banknote, ScrollText, CreditCard, WalletCards, Store, ShoppingBasket, Gift, Fuel, Barcode, Landmark, QrCode, Wallet, BadgePercent, HandCoins, CircleHelp, type LucideIcon } from 'lucide-react';
+import { ShoppingCart, Search, Plus, Trash2, Printer, CheckCircle, RefreshCw, Database, Menu, FileText, X, Package, LogOut, MoreHorizontal, Keyboard, Monitor, Scale, UserRound, Maximize, Minimize, Utensils, ChefHat, LayoutGrid, Banknote, ScrollText, CreditCard, WalletCards, Store, ShoppingBasket, Gift, Fuel, Barcode, Landmark, QrCode, Wallet, BadgePercent, HandCoins, CircleHelp, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { dataHoraSql, dataSql, prazoContingencia } from '@/lib/dataHora';
 import { MEIOS_PAGAMENTO, nomeMeioPagamento, totalDoItem, modeloDoDocumento, digitos, cpfValido, cnpjValido } from '@/lib/fiscal';
@@ -594,7 +594,7 @@ export default function POSPage({ usuario, onSair }: { usuario: UsuarioPdv; onSa
       const ativo = document.activeElement;
       if (!ean || ean.disabled || ativo === ean) return;
       if (ativo && /^(INPUT|TEXTAREA|SELECT)$/.test(ativo.tagName)) return;
-      if (document.querySelector('[role="dialog"], .fixed.inset-0')) return;
+      if (document.querySelector('[role="dialog"], [role="menu"], .fixed.inset-0')) return;
       ean.focus();
     }, 300);
     return () => clearInterval(t);
@@ -1719,7 +1719,7 @@ ${avisoPendentes(fila.length)}`);
         ) : isNfceListOpen ? (
           <NotasPdv onFechar={() => setIsNfceListOpen(false)} confirmar={askConfirm} />
         ) : (
-          <>
+          <div className="flex-1 flex min-h-0">
             <div className="flex-1 bg-white overflow-hidden flex flex-col md:flex-row min-h-0">
          
          {/* Left Side: Controls */}
@@ -2356,9 +2356,18 @@ ${avisoPendentes(fila.length)}`);
          </div>
         </div>
 
-        {/* Action Footer */}
-        <div className="w-full bg-stone-50 border-t border-stone-200 px-4 py-3 flex flex-wrap gap-2.5 items-center justify-between relative shrink-0 [&_button]:min-h-11 [&_button]:text-sm">
-           <div className="flex flex-wrap gap-2.5">
+        {/* Funções: coluna à direita (teste de layout; antes era o rodapé). Menu fiscal embaixo, abre para cima;
+            o "Mais" abre a lista na própria coluna, no lugar das funções, e o X volta */}
+        <div className="w-60 shrink-0 bg-stone-50 border-l border-stone-200 p-3 flex flex-col gap-2.5 relative [&_button]:min-h-11 [&_button]:text-sm [&_button]:w-full [&_button]:justify-start">
+           <div className="flex items-center justify-between gap-2 pl-1 min-h-11">
+             <h2 className="text-base font-bold text-stone-900">{maisAberto ? 'Mais' : 'Funções'}</h2>
+             {maisAberto && (
+               <button type="button" title="Voltar para as funções" onClick={menuMais.fechar} className={`${BOTAO_SECUNDARIO} w-11! justify-center! px-0`}>
+                 <X size={20} />
+               </button>
+             )}
+           </div>
+           <div className={`flex flex-col gap-2.5 ${maisAberto ? 'hidden' : ''}`}>
              <button  
                 onClick={() => {
                   if (cart.length > 0) {
@@ -2416,28 +2425,24 @@ ${avisoPendentes(fila.length)}`);
              </button>
            </div>
            
-           <div className="flex flex-wrap gap-2.5 relative">
-             {restaurante && (
+           <div className={`flex flex-col gap-2.5 relative ${maisAberto ? 'flex-1 min-h-0' : 'mt-auto'}`}>
+             {restaurante && !maisAberto && (
                <button type="button" onClick={abrirMesas} disabled={cart.length > 0} className={BOTAO_SECUNDARIO}>
                  <Utensils size={16} />
                  Mesas (12)
                </button>
              )}
              {/* Funções de gerência fora da vista do caixa */}
-             <div className="relative">
-               <button
-                 type="button"
-                 onClick={() => setMaisAberto(!maisAberto)}
-                 className={`${BOTAO} border ${maisAberto ? 'bg-blue-50 text-blue-700 border-blue-200' : 'text-stone-600 border-stone-300 hover:bg-stone-100'}`}
-               >
-                 <MoreHorizontal size={16} />
-                 Mais
-                 {maisAberto ? <ChevronDown size={14} className="ml-1 opacity-70" /> : <ChevronUp size={14} className="ml-1 opacity-70" />}
-               </button>
+             <div className={maisAberto ? 'flex-1 min-h-0 flex flex-col' : 'relative'}>
+               {!maisAberto && (
+                 <button type="button" onClick={() => setMaisAberto(true)} className={BOTAO_SECUNDARIO}>
+                   <MoreHorizontal size={16} />
+                   Mais
+                 </button>
+               )}
                {maisAberto && (
                  <>
-                   <div className="fixed inset-0 z-40" onClick={menuMais.fechar} />
-                   <div ref={menuMais.lista} role="menu" onKeyDown={menuMais.teclas} className="absolute bottom-full right-0 mb-2 w-72 py-1 bg-white rounded-lg shadow-xl border border-stone-200 overflow-hidden z-50">
+                   <div ref={menuMais.lista} role="menu" onKeyDown={menuMais.teclas} className="flex-1 min-h-0 overflow-y-auto -mx-3 py-1 bg-white border-y border-stone-200">
                      {([
                        [RefreshCw, isSyncing ? 'Sincronizando…' : 'Sincronizar produtos', `${localProductsCount} produtos neste caixa`, () => syncProducts(), isSyncing],
                        [FileText, 'Notas emitidas', '', () => setIsNfceListOpen(true), false],
@@ -2484,7 +2489,7 @@ ${avisoPendentes(fila.length)}`);
                  </>
                )}
              </div>
-             {pafUf !== null && <MenuFiscal aberto={isMenuFiscalOpen} setAberto={setIsMenuFiscalOpen} />}
+             {pafUf !== null && !maisAberto && <MenuFiscal aberto={isMenuFiscalOpen} setAberto={setIsMenuFiscalOpen} />}
              {mesasAbertas && (
                <Mesas
                  onFechar={() => {
@@ -2510,7 +2515,7 @@ ${avisoPendentes(fila.length)}`);
              )}
            </div>
         </div>
-          </>
+          </div>
         )}
       </div>
 

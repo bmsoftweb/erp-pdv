@@ -2,6 +2,11 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.31 — 2026-12-03
+
+- Tela de venda: as funções saíram do rodapé para uma coluna "Funções" à direita (Finalizar, Cancelar cupom e item, Consulta preço e Caixa livre em cima; Mesas, Mais e Menu fiscal embaixo). O teclado numérico e o cupom ganham a altura da tela toda.
+- "Mais" abre a lista na própria coluna, no lugar das funções; o X ao lado do título (ou o Esc) volta.
+
 ## 0.1.30 — 2026-12-03
 
 - Teclado virtual: ao trocar entre só números e alfanumérico (no botão ou pelo campo), a borda direita fica onde o operador deixou e o teclado cresce ou encolhe pela esquerda; as teclas numéricas não saem do lugar.
