@@ -2360,7 +2360,7 @@ ${avisoPendentes(fila.length)}`);
                 }`}
              >
                 <CheckCircle size={16} />
-                {isCheckoutOpen ? 'Confirmar e Emitir (F2)' : 'Finalizar Cupom (F2)'}
+                {isCheckoutOpen ? '99-Confirmar e Emitir' : '99-Finalizar Cupom'}
              </button>
              <button 
                 onClick={cancelarCupom}
@@ -2368,7 +2368,7 @@ ${avisoPendentes(fila.length)}`);
                 className={`${BOTAO} border text-rose-600 border-rose-200 hover:bg-rose-50`}
              >
                 <Trash2 size={18} />
-                Cancelar Cupom
+                33-Cancelar Cupom
              </button>
              <button
                onClick={() => setCancelarItem(String(cart.length))}
@@ -2376,7 +2376,7 @@ ${avisoPendentes(fila.length)}`);
                className={`${BOTAO} border text-rose-600 border-rose-200 hover:bg-rose-50`}
              >
                 <X size={18} />
-                Cancelar Item (F6)
+                22-Cancelar Item
              </button>
              <button 
                onClick={() => {
@@ -2386,7 +2386,7 @@ ${avisoPendentes(fila.length)}`);
                className={BOTAO_SECUNDARIO}
              >
                 <Search size={18} />
-                Consulta Preço (F5)
+                55-Consulta Preço
              </button>
              <button 
                onClick={() => setIsStandby(true)}
@@ -2394,7 +2394,7 @@ ${avisoPendentes(fila.length)}`);
                className={BOTAO_SECUNDARIO}
              >
                 <MonitorPause size={18} />
-                Caixa Livre (F4)
+                44-Caixa Livre
              </button>
            </div>
            
@@ -2402,7 +2402,7 @@ ${avisoPendentes(fila.length)}`);
              {restaurante && !maisAberto && (
                <button type="button" onClick={abrirMesas} disabled={cart.length > 0} className={BOTAO_SECUNDARIO}>
                  <Utensils size={16} />
-                 Mesas (12)
+                 12-Mesas
                </button>
              )}
              {/* Funções de gerência fora da vista do caixa */}
@@ -2410,7 +2410,7 @@ ${avisoPendentes(fila.length)}`);
                {!maisAberto && (
                  <button type="button" onClick={() => setMaisAberto(true)} className={BOTAO_SECUNDARIO}>
                    <MoreHorizontal size={16} />
-                   Mais
+                   66-Mais
                  </button>
                )}
                {maisAberto && (

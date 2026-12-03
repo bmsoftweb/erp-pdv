@@ -2,6 +2,10 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.37 — 2026-12-03
+
+- Tela de venda: os botões da coluna Funções mostram o código (digitado no EAN) antes do nome: 99-Finalizar Cupom, 33-Cancelar Cupom, 22-Cancelar Item, 55-Consulta Preço, 44-Caixa Livre, 12-Mesas, 66-Mais. As teclas F continuam valendo (ajuda, 00).
+
 ## 0.1.36 — 2026-12-03
 
 - Tela de venda: o botão Caixa Livre (F4) da coluna Funções ganhou ícone (monitor em pausa), como os outros.
