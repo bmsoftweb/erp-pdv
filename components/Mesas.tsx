@@ -9,6 +9,7 @@ import { NumberField } from './NumberField';
 import { erroDe, imprimirTexto } from '@/lib/arquivos';
 import { buscarProdutos, db, porKg, type LocalProduct } from '@/lib/localDB';
 import { carregarCategorias, Foto, type Categoria } from './PesquisaCategoria';
+import { LerCodigo } from './LerCodigo';
 
 /**
  * Mesas e comandas do caixa (PAF-NFC-e SC, Requisito XIII; rotas em server/contas.ts): abre no 1º item, lança,
@@ -34,7 +35,8 @@ export interface ItemConta {
   transferencia: string;
   contestado: { em: string; motivo: string } | null;
 }
-export interface Conta { id: number; tipo: 'M' | 'C'; numero: string; abertaEm: string; itens: ItemConta[]; total: number }
+/** mesa: na comanda, a mesa onde o cliente está (entrega do pedido; aparece na cozinha) */
+export interface Conta { id: number; tipo: 'M' | 'C'; numero: string; mesa?: string; abertaEm: string; itens: ItemConta[]; total: number }
 interface Resumo { id: number; tipo: 'M' | 'C'; numero: string; abertaEm: string; itens: number; total: number }
 
 /** Toda tela com itens de conta aberta, menos a de emissão (Requisito XIII, § 3º) */
@@ -96,10 +98,18 @@ async function imprimirPreConta(c: Conta) {
   await imprimirTexto(textoPreConta(c, `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`));
 }
 
-export function Mesas({ onFechar, onFecharConta }: { onFechar: () => void; onFecharConta?: (c: Conta, contestados: boolean) => void }) {
+/** garcom: celular do garçom; ler a comanda/mesa pela câmera já vai para o lançamento, e a comanda pede a mesa */
+export function Mesas({ onFechar, onFecharConta, garcom }: { onFechar: () => void; onFecharConta?: (c: Conta, contestados: boolean) => void; garcom?: boolean }) {
   const [abertas, setAbertas] = useState<Resumo[]>([]);
   const [numero, setNumero] = useState('');
-  const [tipo, setTipo] = useState<'M' | 'C'>('M');
+  // Lembra o último "Abrir como": o bar que controla por comanda não troca a cada leitura
+  const [tipo, setTipoState] = useState<'M' | 'C'>(() => {
+    try { return localStorage.getItem('pdv_abrir_como') === 'C' ? 'C' : 'M'; } catch { return 'M'; }
+  });
+  const setTipo = (t: 'M' | 'C') => {
+    setTipoState(t);
+    try { localStorage.setItem('pdv_abrir_como', t); } catch { /* sem armazenamento: só não lembra */ }
+  };
   const [conta, setConta] = useState<Conta | null>(null);
   /** Número sem conta aberta: abre ao lançar o 1º item */
   const [livre, setLivre] = useState<string | null>(null);
@@ -123,7 +133,7 @@ export function Mesas({ onFechar, onFecharConta }: { onFechar: () => void; onFec
     if (conta?.id || livre) detalhe.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }, [conta?.id, livre]);
 
-  const abrir = async (n: string) => {
+  const abrir = async (n: string, lancarDepois = false) => {
     const num = normal(n);
     if (!num) return setErro('Informe o número da mesa ou comanda.');
     try {
@@ -134,6 +144,7 @@ export function Mesas({ onFechar, onFecharConta }: { onFechar: () => void; onFec
       setConta(d.conta);
       setLivre(d.conta ? null : num);
       setNumero('');
+      if (lancarDepois) setTela('lancar');
     } catch (e: any) {
       setErro(e.message);
     }
@@ -163,7 +174,7 @@ export function Mesas({ onFechar, onFecharConta }: { onFechar: () => void; onFec
   const atual = conta?.numero ?? livre;
   const tipoAtual = conta?.tipo ?? tipo;
 
-  if (tela === 'lancar' && atual) return (<>{aviso}<Lancar numero={atual} tipo={tipoAtual} onVoltar={() => setTela('lista')} onLancado={(c) => { setConta(c); setLivre(null); void listar(); }} onErro={setErro} /></>);
+  if (tela === 'lancar' && atual) return (<>{aviso}<Lancar numero={atual} tipo={tipoAtual} mesaAtual={conta?.mesa ?? ''} garcom={garcom} onVoltar={() => setTela('lista')} onLancado={(c) => { setConta(c); setLivre(null); void listar(); }} onErro={setErro} /></>);
   if (tela === 'transferir' && conta) return (<>{aviso}<Transferir conta={conta} item={item} onVoltar={() => setTela('lista')} onFeito={async (destino) => {
     // A origem pode ter deixado de estar aberta (transferiu tudo): recarrega pelo número
     const d = await api(`/api/contas/${encodeURIComponent(conta.numero)}`);
@@ -234,6 +245,7 @@ export function Mesas({ onFechar, onFecharConta }: { onFechar: () => void; onFec
                 }}
                 placeholder="Número + Enter"
               />
+              <LerCodigo titulo="Ler a mesa ou comanda" onLido={(c) => void abrir(c, garcom)} />
             </div>
           </div>
           <div>
@@ -310,7 +322,7 @@ export function Mesas({ onFechar, onFecharConta }: { onFechar: () => void; onFec
             <>
               <div className="flex justify-between items-end mb-3">
                 <div>
-                  <p className="text-lg font-bold text-stone-900">{nomeConta(conta.tipo)} {conta.numero}</p>
+                  <p className="text-lg font-bold text-stone-900">{nomeConta(conta.tipo)} {conta.numero}{conta.mesa && <span className="font-semibold text-stone-500"> · Mesa {conta.mesa}</span>}</p>
                   <p className="text-xs text-stone-500">Aberta em {dataHora(conta.abertaEm)}</p>
                 </div>
                 <p className="text-2xl font-bold text-stone-900">{moeda(conta.total)}</p>
@@ -380,7 +392,13 @@ export function Mesas({ onFechar, onFecharConta }: { onFechar: () => void; onFec
  * (código, código de barras ou nome) filtra os cards. Tocar no card soma 1 ao pedido (pesado: pede o peso); o − do
  * card ou da lista tira 1, e do 1 para 0 pergunta antes. "Lançar" manda o pedido inteiro. Preço no servidor.
  */
-function Lancar({ numero, tipo, onVoltar, onLancado, onErro }: { numero: string; tipo: 'M' | 'C'; onVoltar: () => void; onLancado: (c: Conta) => void; onErro: (m: string) => void }) {
+function Lancar({ numero, tipo, mesaAtual, garcom, onVoltar, onLancado, onErro }: {
+  numero: string; tipo: 'M' | 'C'; mesaAtual: string; garcom?: boolean; onVoltar: () => void; onLancado: (c: Conta) => void; onErro: (m: string) => void;
+}) {
+  // Comanda: mesa onde o cliente está, para a entrega; obrigatória no garçom, opcional no caixa
+  const [mesa, setMesa] = useState(mesaAtual);
+  const pedeMesa = tipo === 'C';
+  const mesaRef = useRef<HTMLInputElement>(null);
   const [busca, setBusca] = useState('');
   const [achados, setAchados] = useState<LocalProduct[]>([]);
   const [todos, setTodos] = useState<LocalProduct[]>([]);
@@ -442,9 +460,14 @@ function Lancar({ numero, tipo, onVoltar, onLancado, onErro }: { numero: string;
     if (!pedido.length) return onErro('Escolha os produtos.');
     const semQtd = pedido.find((x) => !(Number(x.qtd) > 0));
     if (semQtd) return (onErro(`Informe ${porKg(semQtd.p) ? 'o peso' : 'a quantidade'} de ${semQtd.p.nome}.`), focarPeso(semQtd.p.id));
+    if (pedeMesa && garcom && !normal(mesa)) return (onErro('Informe a mesa onde está o cliente da comanda.'), mesaRef.current?.focus());
     setOcupado(true);
     try {
-      const d = await api(`/api/contas/${encodeURIComponent(numero)}/itens`, { tipo, itens: pedido.map((x) => ({ produtoId: x.p.id, quantidade: Number(x.qtd) })) });
+      const d = await api(`/api/contas/${encodeURIComponent(numero)}/itens`, {
+        tipo,
+        mesa: pedeMesa ? normal(mesa) || undefined : undefined,
+        itens: pedido.map((x) => ({ produtoId: x.p.id, quantidade: Number(x.qtd) })),
+      });
       onLancado(d.conta);
       toast.success(`${pedido.length === 1 ? pedido[0].p.nome + ' lançado' : `${pedido.length} itens lançados`} na ${nomeConta(tipo).toLowerCase()} ${numero}.`);
       onVoltar(); // lançou: volta para a conta
@@ -474,14 +497,41 @@ function Lancar({ numero, tipo, onVoltar, onLancado, onErro }: { numero: string;
           </>
         }
       >
-        <div className="h-full flex flex-col md:flex-row gap-4 min-h-0">
+        <div className="h-full flex flex-col gap-3 min-h-0">
+        {pedeMesa && (
+          <div className="shrink-0 w-full sm:w-64">
+            <label className={LABEL_CLASS}>Mesa do cliente (entrega)</label>
+            <div className="flex gap-2">
+              <input
+                ref={mesaRef}
+                autoFocus={garcom && !mesaAtual}
+                required={garcom}
+                className={`${INPUT_CLASS} font-mono uppercase`}
+                value={mesa}
+                maxLength={13}
+                inputMode="numeric"
+                onFocus={(e) => e.target.select()}
+                onChange={(e) => setMesa(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter') return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  buscaRef.current?.focus();
+                }}
+                placeholder="Número da mesa"
+              />
+              <LerCodigo titulo="Ler a mesa" onLido={(c) => (setMesa(normal(c)), buscaRef.current?.focus())} />
+            </div>
+          </div>
+        )}
+        <div className="flex-1 flex flex-col md:flex-row gap-4 min-h-0">
           {/* Cards: busca e categorias no alto, os cards rolam */}
           <div className="flex-1 min-h-0 flex flex-col gap-3">
             <div>
               <label className={LABEL_CLASS}>Produto (código, código de barras ou nome)</label>
               <input
                 ref={buscaRef}
-                autoFocus
+                autoFocus={!(pedeMesa && garcom && !mesaAtual)}
                 className={INPUT_CLASS}
                 value={busca}
                 onFocus={(e) => e.target.select()}
@@ -579,6 +629,7 @@ function Lancar({ numero, tipo, onVoltar, onLancado, onErro }: { numero: string;
               </p>
             )}
           </div>
+        </div>
         </div>
       </Janela>
       {pergunta && (

@@ -7,11 +7,12 @@ import { api, nomeConta, qtdTexto } from './Mesas';
 import { usePafUf, useRestaurante } from '@/lib/paf';
 import type { UsuarioPdv } from '@/app/page';
 
-interface Pedido { ids: number[]; tipo: string; numero: string; garcom: string; itens: { nome: string; quantidade: number; unidade: string }[] }
+interface Pedido { ids: number[]; tipo: string; numero: string; mesa: string; garcom: string; itens: { nome: string; quantidade: number; unidade: string }[] }
 
 /**
  * Tela da cozinha (/cozinha; PAF-NFC-e SC, Requisito XV, Teste 19), no monitor da produção: os pedidos de preparo
- * lançados nas mesas e comandas, do mais antigo para o mais novo. Cada pedido mostra SÓ a mesa, o garçom e os
+ * lançados nas mesas e comandas, do mais antigo para o mais novo. Cada pedido mostra SÓ a mesa (na comanda, o número
+ * dela e a mesa da entrega), o garçom e os
  * produtos (é proibido mandar valor). "Pronto" tira da tela. Atualiza sozinha a cada 5 s.
  */
 export function Cozinha({ usuario, onSair }: { usuario: UsuarioPdv; onSair: () => void }) {
@@ -62,6 +63,7 @@ export function Cozinha({ usuario, onSair }: { usuario: UsuarioPdv; onSair: () =
             <section key={p.ids[0]} className="bg-white rounded-xl border border-stone-200 shadow-xs flex flex-col">
               <div className="px-4 py-3 border-b border-stone-200">
                 <p className="text-2xl font-black text-stone-900">{nomeConta(p.tipo)} {p.numero}</p>
+                {p.tipo === 'C' && <p className="text-xl font-bold text-blue-700">{p.mesa ? `Mesa ${p.mesa}` : 'Mesa não informada'}</p>}
                 <p className="text-sm text-stone-500">Garçom: {p.garcom}</p>
               </div>
               <ul className="px-4 py-3 space-y-1.5 flex-1">

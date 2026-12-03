@@ -2,6 +2,12 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.39 — 2026-12-03
+
+- Garçom (celular): tudo em tela cheia; mesas, lançamento, transferência e confirmações ocupam a tela abaixo do cabeçalho.
+- Garçom: botão de câmera para ler o QR code ou código de barras da comanda/mesa (Chrome do Android, em HTTPS); a leitura já abre o lançamento. O "Abrir como" (mesa ou comanda) fica lembrado no aparelho.
+- Comanda com a mesa do cliente: ao lançar, o garçom informa a mesa (obrigatória no garçom, opcional no caixa), que vem preenchida nos próximos pedidos. A conta mostra "Comanda 55 · Mesa 3" e a cozinha mostra a mesa embaixo da comanda. Requer o extras/2026-12-03_pdv_contas_mesa.sql (coluna pdv_contas.mesa).
+
 ## 0.1.38 — 2026-12-03
 
 - Leitura do item: o "Buscando…" aparece dentro do campo do EAN; o bloco que aparecia embaixo empurrava o cupom e fazia a tela piscar.

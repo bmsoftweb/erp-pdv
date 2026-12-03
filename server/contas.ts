@@ -91,7 +91,7 @@ async function abrirOuPegar(c: Con, q: Quem, numero: string, tipo: string) {
  * Lança itens na conta (abre no 1º). Preço: o que o caixa mandou (lista de preço, clube) ou o do cadastro.
  * Origem B = peso capturado da balança no posto de pesagem (XIV, I); L = lançado pelo caixa ou garçom
  */
-export async function lancar(c: Con, q: Quem, numero: string, tipo: string, itens: ItemLancado[], origem: 'L' | 'B' = 'L') {
+export async function lancar(c: Con, q: Quem, numero: string, tipo: string, itens: ItemLancado[], origem: 'L' | 'B' = 'L', mesa?: unknown) {
   if (!Array.isArray(itens) || !itens.length) falha('Informe os itens.');
   const ids = [...new Set(itens.map((i) => Number(i.produtoId)))];
   const [produtos] = await c.query('SELECT id, nome, preco_venda FROM cad_produtos WHERE id IN (?) AND grupo_id = ? AND ativo = 1', [ids, q.grupo]);
@@ -103,6 +103,13 @@ export async function lancar(c: Con, q: Quem, numero: string, tipo: string, iten
     return { produto: Number(p.id), q: quantidade(i.quantidade), vu };
   });
   const conta = await abrirOuPegar(c, q, numero, tipo);
+  // Comanda: a mesa onde o cliente está, para a entrega (extras/2026-12-03_pdv_contas_mesa.sql); trocou, vale a nova
+  if (conta.tipo === 'C' && mesa) {
+    const m = numeroConta(mesa);
+    await conferirMesa(c, q.empresa, m);
+    await c.query('UPDATE pdv_contas SET mesa = ? WHERE id = ?', [m, conta.id]).catch((e: any) =>
+      e?.code === 'ER_BAD_FIELD_ERROR' ? falha('Falta a coluna da mesa da comanda: rode o extras/2026-12-03_pdv_contas_mesa.sql.') : Promise.reject(e));
+  }
   const agora = dataHoraSql();
   for (const l of linhas) {
     await c.query(
@@ -398,26 +405,26 @@ export async function gerarNotasProducao(c: Con, q: Quem, cnpj: string, data: st
 /**
  * Pedidos para a cozinha (Requisito XV; Teste 19): itens com a marca "Vai para a cozinha" no cadastro (erp-estoque)
  * lançados hoje e ainda não prontos, um
- * pedido por lançamento (conta + momento + garçom). Leva SÓ o número da mesa, o garçom e os produtos: nada de valor
+ * pedido por lançamento (conta + momento + garçom). Leva SÓ o número da mesa ou comanda (com a mesa da comanda), o garçom e os produtos: nada de valor
  * (proibido) nem hora. O pesado na balança (self-service) não vai. A mesa é a atual: transferido, o pedido acompanha.
  */
 export async function pedidosCozinha(c: Con, empresa: number) {
-  const [rows]: any = await c.query(
-    `SELECT i.id, i.conta_id, i.usuario_id, i.lancado_em, t.tipo, t.numero, us.nome AS garcom, p.nome, u.sigla AS unidade, i.quantidade
+  const sql = `SELECT i.id, i.conta_id, i.usuario_id, i.lancado_em, t.tipo, t.numero, t.mesa, us.nome AS garcom, p.nome, u.sigla AS unidade, i.quantidade
        FROM pdv_contas_itens i
        JOIN pdv_contas t ON t.id = i.conta_id
        JOIN cad_produtos p ON p.id = i.produto_id
        LEFT JOIN cad_produtos_unidades_medida u ON u.id = p.unidade_id
        LEFT JOIN sys_usuarios us ON us.id = i.usuario_id
       WHERE t.empresa_id = ? AND i.preparado_em IS NULL AND i.origem = 'L' AND p.cozinha = 1 AND i.lancado_em >= ?
-      ORDER BY i.lancado_em, i.id`,
-    [empresa, dataSql()],
-  );
-  type Pedido = { ids: number[]; tipo: string; numero: string; garcom: string; itens: { nome: string; quantidade: number; unidade: string }[] };
+      ORDER BY i.lancado_em, i.id`;
+  // Antes do script da mesa da comanda, sem a mesa
+  const [rows]: any = await c.query(sql, [empresa, dataSql()]).catch((e: any) =>
+    e?.code === 'ER_BAD_FIELD_ERROR' ? c.query(sql.replace('t.mesa', 'NULL AS mesa'), [empresa, dataSql()]) : Promise.reject(e));
+  type Pedido = { ids: number[]; tipo: string; numero: string; mesa: string; garcom: string; itens: { nome: string; quantidade: number; unidade: string }[] };
   const pedidos = new Map<string, Pedido>();
   for (const r of rows) {
     const chave = `${r.conta_id}|${String(r.lancado_em)}|${r.usuario_id}`;
-    const ped: Pedido = pedidos.get(chave) ?? { ids: [], tipo: r.tipo, numero: r.numero, garcom: r.garcom || 'Caixa', itens: [] };
+    const ped: Pedido = pedidos.get(chave) ?? { ids: [], tipo: r.tipo, numero: r.numero, mesa: r.mesa ?? '', garcom: r.garcom || 'Caixa', itens: [] };
     ped.ids.push(Number(r.id));
     ped.itens.push({ nome: r.nome, quantidade: Number(r.quantidade), unidade: r.unidade || 'UN' });
     pedidos.set(chave, ped);
@@ -441,7 +448,7 @@ export async function contaComItens(c: Con, empresa: number, numero: string) {
   const t = await contaAberta(c, empresa, numero);
   if (!t) return null;
   const itens = await itensAbertos(c, empresa, Number(t.id));
-  return { id: Number(t.id), tipo: t.tipo, numero: t.numero, abertaEm: t.aberta_em_texto, itens, total: centavos(itens.reduce((s: number, i: any) => s + i.valorTotal, 0)), aviso: AVISO_CONTA };
+  return { id: Number(t.id), tipo: t.tipo, numero: t.numero, mesa: t.mesa ?? '', abertaEm: t.aberta_em_texto, itens, total: centavos(itens.reduce((s: number, i: any) => s + i.valorTotal, 0)), aviso: AVISO_CONTA };
 }
 
 /** Mesa ou comanda que a venda do caixa fecha (Venda.conta do /nfce/emitir) */
@@ -615,7 +622,7 @@ export function createContasRouter() {
   r.post('/contas/:numero/itens', rota(async (req, res, s) => {
     const q = quem(res, s);
     const numero = numeroConta(req.params.numero);
-    await emTransacao((c) => lancar(c, q, numero, String(req.body?.tipo ?? 'M'), req.body?.itens));
+    await emTransacao((c) => lancar(c, q, numero, String(req.body?.tipo ?? 'M'), req.body?.itens, 'L', req.body?.mesa));
     return { conta: await contaComItens(pool as unknown as Con, q.empresa, numero) };
   }));
 
