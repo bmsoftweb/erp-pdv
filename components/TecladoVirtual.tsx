@@ -150,6 +150,13 @@ const lerPosicao = (): Posicao | null => {
     return null;
   }
 };
+const gravarPosicao = (p: Posicao) => {
+  try {
+    localStorage.setItem(CHAVE_POSICAO, JSON.stringify(p));
+  } catch {
+    /* sem armazenamento: volta para baixo na próxima vez */
+  }
+};
 /** Mantém o teclado inteiro dentro da janela */
 const dentro = (x: number, y: number, el: HTMLElement): Posicao => ({
   x: Math.round(Math.max(0, Math.min(x, innerWidth - el.offsetWidth))),
@@ -257,6 +264,25 @@ export function TecladoVirtual() {
     };
   }, [aberto]);
 
+  // Troca de só números para alfanumérico (ou o contrário): a borda direita fica onde o operador deixou e o
+  // teclado cresce ou encolhe pela esquerda (as teclas numéricas, à direita, não saem do lugar)
+  const soNumeros = modo ? modo === 'N' : numerico(campo);
+  const largura = useRef(0);
+  /** Borda direita escolhida ao arrastar: o alfanumérico que não cabe encosta na tela, e o numérico volta para ela */
+  const borda = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const el = caixa.current;
+    if (!el) return;
+    const antes = largura.current;
+    largura.current = el.offsetWidth;
+    if (!antes || antes === el.offsetWidth) return;
+    const r = el.getBoundingClientRect();
+    borda.current ??= r.left + antes;
+    const nova = dentro(borda.current - el.offsetWidth, r.top, el);
+    setPos(nova);
+    gravarPosicao(nova);
+  }, [soNumeros, aberto]);
+
   // Arrasta pela barra de cima (mouse ou dedo); grava ao soltar
   const arrastar = (e: React.PointerEvent) => {
     const el = caixa.current;
@@ -271,11 +297,8 @@ export function TecladoVirtual() {
       removeEventListener('pointermove', mover);
       removeEventListener('pointerup', soltar);
       removeEventListener('pointercancel', soltar);
-      try {
-        localStorage.setItem(CHAVE_POSICAO, JSON.stringify(ultima));
-      } catch {
-        /* sem armazenamento: volta para baixo na próxima vez */
-      }
+      borda.current = ultima.x + el.offsetWidth;
+      gravarPosicao(ultima);
     };
     addEventListener('pointermove', mover);
     addEventListener('pointerup', soltar);
@@ -309,7 +332,6 @@ export function TecladoVirtual() {
     );
   }
 
-  const soNumeros = modo ? modo === 'N' : numerico(campo);
   const trocarModo = () => {
     const novo = soNumeros ? 'A' : 'N';
     setModo(novo);

@@ -2,6 +2,10 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.30 — 2026-12-03
+
+- Teclado virtual: ao trocar entre só números e alfanumérico (no botão ou pelo campo), a borda direita fica onde o operador deixou e o teclado cresce ou encolhe pela esquerda; as teclas numéricas não saem do lugar.
+
 ## 0.1.29 — 2026-12-03
 
 - Teclado virtual flutuante, por cima de tudo (diálogos inclusive): arrasta pela barra de cima, com o mouse ou o dedo, e não sai da tela; a posição fica gravada no navegador. A tela não encolhe mais para caber o teclado.
