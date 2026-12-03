@@ -387,7 +387,7 @@ function Lancar({ numero, tipo, onVoltar, onLancado, onErro }: { numero: string;
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [categoria, setCategoria] = useState<Categoria | null>(null);
   const [pedido, setPedido] = useState<{ p: LocalProduct; qtd: string }[]>([]);
-  const [pergunta, setPergunta] = useState<{ mensagem: string; confirmar: string; acao: () => void } | null>(null);
+  const [pergunta, setPergunta] = useState<{ mensagem: string; titulo: string; confirmar: string; acao: () => void } | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const buscaRef = useRef<HTMLInputElement>(null);
   const lista = useRef<HTMLDivElement>(null);
@@ -428,12 +428,12 @@ function Lancar({ numero, tipo, onVoltar, onLancado, onErro }: { numero: string;
   const tirar = (p: LocalProduct) => {
     const q = Number(qtdDe(p.id)) || 0;
     if (q > 1 && !porKg(p)) return setPedido(pedido.map((x) => (x.p.id === p.id ? { ...x, qtd: String(q - 1) } : x)));
-    setPergunta({ mensagem: `Tirar ${p.nome} do pedido?`, confirmar: 'Tirar', acao: () => setPedido((l) => l.filter((x) => x.p.id !== p.id)) });
+    setPergunta({ mensagem: `Tirar ${p.nome} do pedido?`, titulo: 'Remoção de Item do Pedido', confirmar: 'Tirar', acao: () => setPedido((l) => l.filter((x) => x.p.id !== p.id)) });
   };
 
   const voltar = () => {
     if (!pedido.length) return onVoltar();
-    setPergunta({ mensagem: `Sair sem lançar ${pedido.length === 1 ? 'o item escolhido' : `os ${pedido.length} itens escolhidos`}?`, confirmar: 'Sair', acao: onVoltar });
+    setPergunta({ mensagem: `Sair sem lançar ${pedido.length === 1 ? 'o item escolhido' : `os ${pedido.length} itens escolhidos`}?`, titulo: 'Pedido não Lançado', confirmar: 'Sair', acao: onVoltar });
   };
 
   const total = pedido.reduce((t, x) => t + (Number(x.qtd) || 0) * Number(x.p.preco_venda), 0);
@@ -584,6 +584,7 @@ function Lancar({ numero, tipo, onVoltar, onLancado, onErro }: { numero: string;
       {pergunta && (
         <ConfirmDialog
           titulo="Confirmar"
+          cabecalho={pergunta.titulo}
           mensagem={pergunta.mensagem}
           confirmar={pergunta.confirmar}
           onConfirmar={() => (pergunta.acao(), setPergunta(null))}

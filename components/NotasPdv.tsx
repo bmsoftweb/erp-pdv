@@ -44,7 +44,7 @@ const brl = (v: unknown) => new Intl.NumberFormat('pt-BR', { style: 'currency', 
 const dataBr = (s: string) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)} ${s.slice(11, 16)}` : '');
 
 /** Notas emitidas pelo PDV (do erp-nfe): imprimir, cancelar e conciliação financeira */
-export function NotasPdv({ onFechar, confirmar }: { onFechar: () => void; confirmar: (mensagem: string) => Promise<boolean> }) {
+export function NotasPdv({ onFechar, confirmar }: { onFechar: () => void; confirmar: (mensagem: string, titulo?: string) => Promise<boolean> }) {
   const [notas, setNotas] = useState<Nota[]>([]);
   const [carregando, setCarregando] = useState(false);
   const [cancelando, setCancelando] = useState<Nota | null>(null);
@@ -83,7 +83,7 @@ export function NotasPdv({ onFechar, confirmar }: { onFechar: () => void; confir
   const cancelar = (n: Nota) => (prazo(n)?.vencido ? toast.warning(ESTORNO_NFCE) : setCancelando(n));
 
   const regerar = async (n: Nota) => {
-    if (!(await confirmar(`Gerar de novo a NFC-e ${n.numero} de contingência (mesmo número e data) e transmitir à SEFAZ?`))) return;
+    if (!(await confirmar(`Gerar de novo a NFC-e ${n.numero} de contingência (mesmo número e data) e transmitir à SEFAZ?`, 'Contingência: Nova Transmissão'))) return;
     const r = await fetch('/api/nfce/regerar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ referencia: n.referencia }) });
     if (!r.ok) return toast.error(await erroDe(r));
     const d = await r.json();
@@ -100,7 +100,7 @@ export function NotasPdv({ onFechar, confirmar }: { onFechar: () => void; confir
 
   const inutilizar = async (a: Abandonado) => {
     const nome = `${a.modelo === '65' ? 'NFC-e' : 'NF-e'} ${a.numero} (série ${a.serie})`;
-    if (!(await confirmar(`Inutilizar o número da ${nome}? A inutilização vai à SEFAZ e não pode ser desfeita.`))) return;
+    if (!(await confirmar(`Inutilizar o número da ${nome}? A inutilização vai à SEFAZ e não pode ser desfeita.`, 'Inutilização de Número'))) return;
     const r = await fetch('/api/nfce/inutilizar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ modelo: a.modelo, serie: a.serie, numero: a.numero }) });
     if (!r.ok) return toast.error(await erroDe(r));
     toast.success(`Número da ${nome} inutilizado: ${(await r.json()).motivo}`);
@@ -108,7 +108,7 @@ export function NotasPdv({ onFechar, confirmar }: { onFechar: () => void; confir
   };
 
   const econf = async (n: Nota) => {
-    if (!(await confirmar(`Enviar a conciliação financeira (EConf) dos pagamentos da ${n.modelo === '65' ? 'NFC-e' : 'NF-e'} ${n.numero}?`))) return;
+    if (!(await confirmar(`Enviar a conciliação financeira (EConf) dos pagamentos da ${n.modelo === '65' ? 'NFC-e' : 'NF-e'} ${n.numero}?`, 'Conciliação Financeira (EConf)'))) return;
     const r = await fetch('/api/nfce/econf', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chave: n.chave }) });
     if (!r.ok) return toast.error(await erroDe(r));
     toast.success(`EConf registrado: ${(await r.json()).motivo}`);

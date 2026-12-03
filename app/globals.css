@@ -187,3 +187,9 @@ button:is(.text-xs, .text-\[10px\], .text-\[11px\], .text-\[12px\], .text-\[13px
   font-size: 0.875rem;
   line-height: 1.25rem;
 }
+/* Confirmação no palco: título da situação centralizado logo acima da linha de cima; no meio, a mensagem como sempre */
+.palco-aba > .confirmacao > .confirmacao-cabecalho {
+  display: flex;
+  justify-content: center;
+  padding-bottom: 0.75rem;
+}

@@ -2,6 +2,11 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.38 — 2026-12-03
+
+- Leitura do item: o "Buscando…" aparece dentro do campo do EAN; o bloco que aparecia embaixo empurrava o cupom e fazia a tela piscar.
+- Confirmações com o título da situação (Cancelamento de Cupom, Cancelamento de Item, Fechamento do Caixa, Inutilização de Número etc.), centralizado logo acima da mensagem na área do meio.
+
 ## 0.1.37 — 2026-12-03
 
 - Tela de venda: os botões da coluna Funções mostram o código (digitado no EAN) antes do nome: 99-Finalizar Cupom, 33-Cancelar Cupom, 22-Cancelar Item, 55-Consulta Preço, 44-Caixa Livre, 12-Mesas, 66-Mais. As teclas F continuam valendo (ajuda, 00).

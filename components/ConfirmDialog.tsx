@@ -7,6 +7,8 @@ import { Sobreposicao } from '@/components/Palco';
 
 interface ConfirmDialogProps {
   titulo: string;
+  /** Título da situação no cabeçalho da aba, no palco (ex.: "Cancelamento de Cupom"); sem ele, o `titulo` */
+  cabecalho?: string;
   mensagem: React.ReactNode;
   /** Texto do botão de confirmação */
   confirmar?: string;
@@ -29,6 +31,7 @@ const FOCO = 'outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 
 /** Diálogo de confirmação padrão do app: toda exclusão/remoção passa por ele */
 export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   titulo,
+  cabecalho,
   mensagem,
   confirmar = 'Excluir',
   cancelar = 'Cancelar',
@@ -98,7 +101,13 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       <div className="fundo-confirmacao absolute inset-0 bg-stone-950/70 backdrop-blur-xs" onClick={ocupado ? undefined : onCancelar} aria-hidden="true" />
       <AvisoMenuFiscal />
       <div ref={caixa} role="dialog" aria-modal="true" className="confirmacao relative w-full max-w-md bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-2xl shadow-2xl z-10 p-5">
-        {/* Corpo: no palco fica no meio da área, entre duas linhas (globals.css) */}
+        {/* Título da situação: só no palco (globals.css), centralizado acima do corpo, que fica no meio da área entre duas linhas */}
+        <div className="confirmacao-cabecalho hidden">
+          <h3 className="text-base font-bold text-stone-900 flex items-center gap-2">
+            <ShieldAlert size={18} className={tom === 'perigo' ? 'text-rose-600' : 'text-blue-600'} />
+            {cabecalho || titulo}
+          </h3>
+        </div>
         <div className="confirmacao-corpo">
         <div className="flex items-start gap-3">
           <div
@@ -111,8 +120,8 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             <ShieldAlert className={`w-5 h-5 ${tom === 'perigo' ? 'text-rose-600' : 'text-blue-600'}`} />
           </div>
           <div className="min-w-0">
-            <h3 className="text-base font-bold text-stone-900 dark:text-stone-100">{titulo}</h3>
-            <div className="text-xs text-stone-500 dark:text-stone-400 mt-1">{mensagem}</div>
+            <h3 className="confirmacao-titulo text-base font-bold text-stone-900 dark:text-stone-100">{titulo}</h3>
+            <div className="confirmacao-mensagem text-xs text-stone-500 dark:text-stone-400 mt-1">{mensagem}</div>
           </div>
         </div>
 

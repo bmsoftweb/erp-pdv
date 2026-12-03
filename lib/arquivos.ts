@@ -109,13 +109,13 @@ const emPergunta = new Set<string>();
  * chave, então pergunta e reimprime o da nota autorizada. O erp-nfe devolve as mesmas até o aviso de reimpressas
  * (/api/nfce/reimpresso): recusada a pergunta, ela volta na próxima rodada.
  */
-export async function reimprimirAutorizadas(autorizadas: { chave: string; referencia?: string }[] | undefined, confirmar: (m: string) => Promise<boolean>) {
+export async function reimprimirAutorizadas(autorizadas: { chave: string; referencia?: string }[] | undefined, confirmar: (m: string, titulo?: string) => Promise<boolean>) {
   const novas = (autorizadas ?? []).filter((a) => a?.chave && !emPergunta.has(a.chave));
   if (!novas.length) return;
   novas.forEach((a) => emPergunta.add(a.chave));
   try {
     const n = novas.length;
-    if (!(await confirmar(`Reimprimir o DANFE ${n > 1 ? `das ${n} NFC-e regeradas que a SEFAZ autorizou` : 'da NFC-e regerada que a SEFAZ autorizou'}? Entregue ao cliente.`))) return;
+    if (!(await confirmar(`Reimprimir o DANFE ${n > 1 ? `das ${n} NFC-e regeradas que a SEFAZ autorizou` : 'da NFC-e regerada que a SEFAZ autorizou'}? Entregue ao cliente.`, 'Reimpressão do DANFE'))) return;
     for (const a of novas) await imprimirDanfe(a.chave);
     const r = await fetch('/api/nfce/reimpresso', {
       method: 'POST',

@@ -86,7 +86,7 @@ export function ResumoCaixa({ onFechar, icones, confirmar }: {
   /** fechou = o caixa terminou fechado (o PDV volta para a abertura) */
   onFechar: (fechou: boolean) => void;
   icones: Record<string, LucideIcon>;
-  confirmar: (mensagem: string) => Promise<boolean>;
+  confirmar: (mensagem: string, titulo?: string) => Promise<boolean>;
 }) {
   const [turno, setTurno] = useState<Turno | null>(null);
   const [modo, setModo] = useState<Modo>('ver');
@@ -131,7 +131,7 @@ export function ResumoCaixa({ onFechar, icones, confirmar }: {
     setModo('ver');
   });
   const fechar = () => enviar(async () => {
-    if (!(await confirmar(`Fechar o caixa com ${moeda(Number(valor || 0))} contados na gaveta? Depois só abrindo de novo.`))) return;
+    if (!(await confirmar(`Fechar o caixa com ${moeda(Number(valor || 0))} contados na gaveta? Depois só abrindo de novo.`, 'Fechamento do Caixa'))) return;
     const r: Fechamento = await api('/api/caixa/fechar', { contado: Number(valor || 0), motivo });
     setFechamento(r);
     setTurno({ ...turno!, abertura: null });

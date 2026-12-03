@@ -29,7 +29,7 @@ function CampoArea({ valor, mesas, onChange }: { valor: string; mesas: MesaSalao
  * Mesas do salão (pdv_mesas): com mesa cadastrada, só abre mesa por número do cadastro (ativa); comanda é livre.
  * A área agrupa o mapa da tela de mesas.
  */
-export function Salao({ onFechar, confirmar }: { onFechar: () => void; confirmar: (mensagem: string) => Promise<boolean> }) {
+export function Salao({ onFechar, confirmar }: { onFechar: () => void; confirmar: (mensagem: string, titulo?: string) => Promise<boolean> }) {
   const [mesas, setMesas] = useState<MesaSalao[]>([]);
   const [edicao, setEdicao] = useState<typeof NOVA | null>(null);
   const [faixa, setFaixa] = useState<{ de: string; ate: string; area: string } | null>(null);
@@ -54,7 +54,7 @@ export function Salao({ onFechar, confirmar }: { onFechar: () => void; confirmar
   };
 
   const excluir = async (m: MesaSalao) => {
-    if (!(await confirmar(`Excluir a mesa ${m.numero}${m.nome ? ` (${m.nome})` : ''} do cadastro?`))) return;
+    if (!(await confirmar(`Excluir a mesa ${m.numero}${m.nome ? ` (${m.nome})` : ''} do cadastro?`, 'Exclusão de Mesa'))) return;
     await enviar(async () => {
       const r = await fetch(`/api/salao/${m.id}`, { method: 'DELETE' });
       if (!r.ok) throw new Error(await erroDe(r));

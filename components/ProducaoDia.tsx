@@ -23,7 +23,7 @@ const totalInsumo = (i: Insumo) => Math.round(Number(i.quantidade || 0) * Number
  * valor unitário dos DF-e, e os insumos usados (sugeridos pela ficha técnica, corrigíveis). "Gerar notas" cria no
  * erp-vendas as duas vendas para a própria empresa: insumos (CFOP 5.926) e produtos resultantes (CFOP 1.926), emitidas lá
  */
-export function ProducaoDia({ onFechar, confirmar }: { onFechar: () => void; confirmar: (mensagem: string) => Promise<boolean> }) {
+export function ProducaoDia({ onFechar, confirmar }: { onFechar: () => void; confirmar: (mensagem: string, titulo?: string) => Promise<boolean> }) {
   const [data, setData] = useState(dataSql);
   const [itens, setItens] = useState<Linha[] | null>(null);
   const [insumos, setInsumos] = useState<Insumo[]>([]);
@@ -60,7 +60,7 @@ export function ProducaoDia({ onFechar, confirmar }: { onFechar: () => void; con
   };
 
   const remover = async (k: number) => {
-    if (await confirmar(`Remover ${insumos[k].nome} dos insumos?`)) setInsumos((l) => l.filter((_, n) => n !== k));
+    if (await confirmar(`Remover ${insumos[k].nome} dos insumos?`, 'Remoção de Insumo')) setInsumos((l) => l.filter((_, n) => n !== k));
   };
 
   const gerar = async () => {

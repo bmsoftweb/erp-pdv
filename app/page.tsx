@@ -213,12 +213,14 @@ export default function POSPage({ usuario, onSair }: { usuario: UsuarioPdv; onSa
   /** Diálogo aberto no meio: topo, EAN/cupom e funções trancados (inert), como o fundo escuro fazia antes */
   const travado = usePalcoOcupado();
   
-  const [confirmDialog, setConfirmDialog] = useState<{isOpen: boolean, message: string, onConfirm: () => void, onCancel: () => void}>({ isOpen: false, message: '', onConfirm: () => {}, onCancel: () => {} });
+  const [confirmDialog, setConfirmDialog] = useState<{isOpen: boolean, message: string, titulo?: string, onConfirm: () => void, onCancel: () => void}>({ isOpen: false, message: '', onConfirm: () => {}, onCancel: () => {} });
   
-  const askConfirm = (message: string) => new Promise<boolean>((resolve) => {
+  /** titulo: a situação no cabeçalho da aba (ex.: "Cancelamento de Cupom") */
+  const askConfirm = (message: string, titulo?: string) => new Promise<boolean>((resolve) => {
       setConfirmDialog({
           isOpen: true,
           message,
+          titulo,
           onConfirm: () => { setConfirmDialog(prev => ({...prev, isOpen: false})); resolve(true); },
           onCancel: () => { setConfirmDialog(prev => ({...prev, isOpen: false})); resolve(false); }
       });
@@ -575,7 +577,7 @@ export default function POSPage({ usuario, onSair }: { usuario: UsuarioPdv; onSa
       showErrorToast('Pagamento do TEF não sai sozinho.', { description: 'Cancele o cupom para desfazer o TEF.' });
       return;
     }
-    if (!await askConfirm('Remover este pagamento?')) return;
+    if (!await askConfirm('Remover este pagamento?', 'Remoção de Pagamento')) return;
     const newPayments = payments.filter(p => p.id !== id);
     setPayments(newPayments);
     
@@ -1144,7 +1146,7 @@ ${ate} (primeiro dia útil seguinte à emissão, Anexo 11, art. 104, § 1º).`);
     const n = cart.findIndex((i) => i.cartId === cartId);
     if (n < 0) return;
     if (conta) return showErrorToast(ITEM_DA_CONTA);
-    if (!await askConfirm(`Remover o item ${String(n + 1).padStart(3, '0')} (${cart[n].product.nome}) do cupom?`)) return;
+    if (!await askConfirm(`Remover o item ${String(n + 1).padStart(3, '0')} (${cart[n].product.nome}) do cupom?`, 'Cancelamento de Item')) return;
     setCart(prev => prev.filter(item => item.cartId !== cartId));
   };
 
@@ -1281,7 +1283,7 @@ ${ate} (primeiro dia útil seguinte à emissão, Anexo 11, art. 104, § 1º).`);
       ? 'Cancelar este cupom? O PIX já recebido NÃO é devolvido sozinho: devolva pelo banco.'
       : temTef
       ? 'Cancelar este cupom? Os pagamentos aprovados no TEF serão desfeitos.'
-      : 'Cancelar este cupom? Os itens e pagamentos lançados serão descartados.')) return;
+      : 'Cancelar este cupom? Os itens e pagamentos lançados serão descartados.', conta && !temTef && !temPix ? `Fechamento da ${nomeConta(conta.tipo)}` : 'Cancelamento de Cupom')) return;
     if (temTef && sitef && tefDocRef.current) {
       // ponytail: sem o Agente, a CliSiTef desfaz a pendência sozinha na próxima transação
       await finalizar(sitef, tefDocRef.current, false).catch((e) =>
@@ -2171,16 +2173,15 @@ ${avisoPendentes(fila.length)}`);
                       <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-stone-400">
                         <Search size={22} />
                       </div>
+                      {/* Buscando: indicador dentro do campo, sem empurrar o cupom (antes um bloco abaixo fazia a tela piscar) */}
+                      {isLoading && (
+                        <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center gap-2 pointer-events-none text-xs font-medium text-stone-500">
+                          <div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+                          Buscando…
+                        </div>
+                      )}
                     </div>
                   </div>
-
-                  {/* Loading State */}
-                  {isLoading && (
-                    <div className="py-8 text-center text-stone-500 flex flex-col items-center gap-3 animate-in fade-in">
-                      <div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
-                      <span className="text-sm font-medium">Buscando produto...</span>
-                    </div>
-                  )}
 
                   {/* Found Product Card */}
                   {currentProduct && !isLoading && (
@@ -2852,6 +2853,7 @@ ${avisoPendentes(fila.length)}`);
         <div className="relative z-[300]">
           <ConfirmDialog
             titulo="Confirmação"
+            cabecalho={confirmDialog.titulo}
             mensagem={confirmDialog.message}
             confirmar="Sim"
             cancelar="Não"
