@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, KeyboardEvent } from 'react';
-import { ShoppingCart, Search, Plus, Trash2, Printer, CheckCircle, RefreshCw, Database, Menu, ChevronUp, ChevronDown, FileText, X, Package, LogOut, MoreHorizontal, Keyboard, Monitor, Scale, UserRound, Maximize, Minimize, Utensils, ChefHat, LayoutGrid } from 'lucide-react';
+import { ShoppingCart, Search, Plus, Trash2, Printer, CheckCircle, RefreshCw, Database, Menu, ChevronUp, ChevronDown, FileText, X, Package, LogOut, MoreHorizontal, Keyboard, Monitor, Scale, UserRound, Maximize, Minimize, Utensils, ChefHat, LayoutGrid, Banknote, ScrollText, CreditCard, WalletCards, Store, ShoppingBasket, Gift, Fuel, Barcode, Landmark, QrCode, Wallet, BadgePercent, HandCoins, CircleHelp, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { dataHoraSql, dataSql, prazoContingencia } from '@/lib/dataHora';
 import { MEIOS_PAGAMENTO, nomeMeioPagamento, totalDoItem, modeloDoDocumento, digitos, cpfValido, cnpjValido } from '@/lib/fiscal';
@@ -84,6 +84,14 @@ const TECLAS = [
  * ponytail: no localStorage do caixa; limpar os dados do navegador perde a fila.
  */
 const PENDENTES = 'pdv-registros-pendentes';
+
+/** Cards das formas de pagamento na finalização: colunas do grid (as setas ↑ ↓ andam uma linha) e o ícone de cada tPag */
+const COLUNAS_PAGAMENTO = 3;
+const ICONE_PAGAMENTO: Record<string, LucideIcon> = {
+  '01': Banknote, '02': ScrollText, '03': CreditCard, '04': WalletCards, '05': Store,
+  '10': ShoppingBasket, '11': Utensils, '12': Gift, '13': Fuel, '15': Barcode, '16': Landmark,
+  '17': QrCode, '18': Wallet, '19': BadgePercent, '20': QrCode, '21': HandCoins, '22': CircleHelp, '99': MoreHorizontal,
+};
 const lerPendentes = (): any[] => { try { return JSON.parse(localStorage.getItem(PENDENTES) || '[]'); } catch { return []; } };
 const gravarPendentes = (l: any[]) => { try { localStorage.setItem(PENDENTES, JSON.stringify(l)); } catch { /* armazenamento bloqueado */ } };
 const avisoPendentes = (n: number) => `${n} venda(s) com a nota emitida ainda sem registro no ERP. O caixa tenta gravar de novo a cada minuto: não limpe os dados do navegador.`;
@@ -292,7 +300,8 @@ export default function POSPage({ usuario, onSair }: { usuario: UsuarioPdv; onSa
   const [paymentForm, setPaymentForm] = useState('01');
   const [paymentValue, setPaymentValue] = useState('');
   const [payments, setPayments] = useState<PaymentItem[]>([]);
-  const [isPaymentValueModalOpen, setIsPaymentValueModalOpen] = useState(false);
+  /** Aba da finalização: 1 consumidor e ajustes, 2 forma de pagamento, 3 valor recebido (e, pago, a emissão) */
+  const [etapa, setEtapa] = useState<1 | 2 | 3>(1);
   const [isChangeModalOpen, setIsChangeModalOpen] = useState(false);
   /** TEF do caixa (pdv_caixas.sitef_*); sem ele, cartão é lançado à mão */
   const [sitef, setSitef] = useState<ConfigSitef | null>(null);
@@ -371,7 +380,7 @@ export default function POSPage({ usuario, onSair }: { usuario: UsuarioPdv; onSa
     setPayments([]);
     setPaymentForm('01');
     setPayInter(0);
-    setIsPaymentValueModalOpen(false);
+    setEtapa(1);
     setIsChangeModalOpen(false);
     setChangeAmount(0);
     setPaymentValue(total.toFixed(2));
@@ -389,7 +398,7 @@ export default function POSPage({ usuario, onSair }: { usuario: UsuarioPdv; onSa
     }
     setIsCheckoutOpen(false);
     setPayments([]);
-    setIsPaymentValueModalOpen(false);
+    setEtapa(1);
     setIsChangeModalOpen(false);
     setChangeAmount(0);
     setPaymentValue('');
@@ -402,7 +411,9 @@ export default function POSPage({ usuario, onSair }: { usuario: UsuarioPdv; onSa
     const totalPago = round2(payments.reduce((acc, p) => acc + p.valor, 0));
     const updatedRemaining = Math.max(0, round2(total - totalPago));
     setPaymentValue(updatedRemaining > 0 ? updatedRemaining.toFixed(2) : '0.00');
-    setIsPaymentValueModalOpen(true);
+    // Um só intermediador de pagamento cadastrado: já vem escolhido
+    if (!payInter && intermediadoresPagamento.length === 1) setPayInter(intermediadoresPagamento[0].id);
+    setEtapa(3);
     setTimeout(() => {
       if (paymentValueInputRef.current) {
         paymentValueInputRef.current.focus();
@@ -422,9 +433,7 @@ export default function POSPage({ usuario, onSair }: { usuario: UsuarioPdv; onSa
     setTimeout(() => eanInputRef.current?.focus(), 200);
   };
 
-  const closePaymentValueModal = () => {
-    setIsPaymentValueModalOpen(false);
-  };
+  const closePaymentValueModal = () => setEtapa(2);
 
   /** Confere a venda no servidor antes de cobrar (serviço, inativo, grupo tributário, NCM, CEST, cliente da NF-e) */
   const validandoRef = useRef(false);
@@ -482,7 +491,6 @@ export default function POSPage({ usuario, onSair }: { usuario: UsuarioPdv; onSa
 
     if (viaPixBanco) {
       if (!idVendaRef.current) idVendaRef.current = gerarIdApp();
-      setIsPaymentValueModalOpen(false);
       setPix({ valor: val });
       return;
     }
@@ -490,7 +498,6 @@ export default function POSPage({ usuario, onSair }: { usuario: UsuarioPdv; onSa
     if (viaTef) {
       if (!idVendaRef.current) idVendaRef.current = gerarIdApp();
       tefDocRef.current ??= novoDocumento(idVendaRef.current);
-      setIsPaymentValueModalOpen(false);
       setTef({ funcao: FUNCAO_SITEF[paymentForm], valor: val });
       return;
     }
@@ -524,9 +531,9 @@ export default function POSPage({ usuario, onSair }: { usuario: UsuarioPdv; onSa
     const updatedTotalPago = round2(newPayments.reduce((acc, p) => acc + p.valor, 0));
     const updatedRemaining = Math.max(0, round2(total - updatedTotalPago));
 
-    // Update payment values remaining and close modals
+    // Falta pagar: volta à escolha da forma; pago: a aba 3 mostra a emissão
     setPaymentValue(updatedRemaining > 0 ? updatedRemaining.toFixed(2) : '0.00');
-    setIsPaymentValueModalOpen(false);
+    setEtapa(updatedRemaining > 0 ? 2 : 3);
     setIsChangeModalOpen(false);
   };
 
@@ -949,9 +956,15 @@ ${ate} (primeiro dia útil seguinte à emissão, Anexo 11, art. 104, § 1º).`);
         return;
       }
 
-      const unitPrice = typeof product.preco_venda === 'string' 
-        ? parseFloat(product.preco_venda) 
+      const unitPrice = typeof product.preco_venda === 'string'
+        ? parseFloat(product.preco_venda)
         : product.preco_venda;
+
+      if (recusarSemPreco(product)) {
+        setEan('');
+        setTimeout(() => eanInputRef.current?.focus(), 50);
+        return;
+      }
 
       if (isWeightProduct) {
         // Etiqueta de balança traz o total: quantidade calculada com 3 casas (Requisito VIII, II)
@@ -1018,11 +1031,19 @@ ${ate} (primeiro dia útil seguinte à emissão, Anexo 11, art. 104, § 1º).`);
     }
   };
 
+  /** Produto com preço zerado não entra no cupom (avisa e devolve true) */
+  const recusarSemPreco = (product: LocalProduct) => {
+    if (Number(product.preco_venda) > 0 && precoItem(product) > 0) return false;
+    showErrorToast(`${product.nome}: produto sem preço de venda.`, { description: 'Não pode entrar no cupom. Cadastre o preço e sincronize os produtos no caixa.' });
+    return true;
+  };
+
   /**
    * Produto à espera da quantidade (F3, código 77, produto por kg). Por kg o peso começa vazio (um Enter distraído
    * não lança 1 kg) e já é pedido à balança; sem balança, o operador digita.
    */
   const pedirQuantidade = (product: LocalProduct) => {
+    if (recusarSemPreco(product)) return;
     const kg = porKg(product);
     setCurrentProduct(product);
     setQuantidade(kg ? 0 : 1);
@@ -1378,7 +1399,8 @@ ${avisoPendentes(fila.length)}`);
         return;
       }
 
-      if (isPaymentValueModalOpen) {
+      // Aba 3 com valor a lançar: Enter lança, Esc volta à forma de pagamento
+      if (isCheckoutOpen && etapa === 3 && round2(payments.reduce((acc, p) => acc + p.valor, 0)) < total) {
         if (e.key === 'Escape') {
           e.preventDefault();
           closePaymentValueModal();
@@ -1396,7 +1418,8 @@ ${avisoPendentes(fila.length)}`);
       if (e.key === 'Escape') {
         if (isCheckoutOpen) {
           e.preventDefault();
-          closeCheckout();
+          if (etapa > 1) setEtapa(etapa === 3 ? 2 : 1); // Esc volta uma aba; na primeira, fecha
+          else closeCheckout();
           return;
         }
       }
@@ -1405,39 +1428,30 @@ ${avisoPendentes(fila.length)}`);
         const totalPago = round2(payments.reduce((acc, p) => acc + p.valor, 0));
         if (e.key === 'Enter') {
           e.preventDefault();
-          if (totalPago >= total) {
-            handleFinalize(isPrintSelected);
-          } else {
-            openPaymentValueModal();
-          }
+          if (etapa === 1) setEtapa(2);
+          else if (totalPago < total) openPaymentValueModal();
+          else if (etapa === 3) handleFinalize(isPrintSelected);
+          else setEtapa(3);
           return;
         }
-        if (e.key === 'ArrowDown') {
+        // Setas: forma de pagamento na aba 2; imprimir ou não na aba 3 já paga
+        if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && etapa === (totalPago >= total ? 3 : 2)) {
           e.preventDefault();
           if (totalPago >= total) {
             setIsPrintSelected(current => !current);
-          } else {
-            const pMethods = MEIOS_PAGAMENTO.map((m) => m.codigo);
-            setPaymentForm(current => {
-              const idx = pMethods.indexOf(current);
-              const nextIdx = (idx + 1) % pMethods.length;
-              return pMethods[nextIdx];
-            });
+            return;
           }
+          const pMethods = MEIOS_PAGAMENTO.map((m) => m.codigo);
+          const passo = e.key === 'ArrowDown' ? COLUNAS_PAGAMENTO : -COLUNAS_PAGAMENTO; // uma linha dos cards
+          setPaymentForm((current) => pMethods[(pMethods.indexOf(current) + passo + pMethods.length) % pMethods.length]);
           return;
         }
-        if (e.key === 'ArrowUp') {
+        // ← →: card vizinho na aba 2
+        if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && etapa === 2 && totalPago < total) {
           e.preventDefault();
-          if (totalPago >= total) {
-            setIsPrintSelected(current => !current);
-          } else {
-            const pMethods = MEIOS_PAGAMENTO.map((m) => m.codigo);
-            setPaymentForm(current => {
-              const idx = pMethods.indexOf(current);
-              const prevIdx = (idx - 1 + pMethods.length) % pMethods.length;
-              return pMethods[prevIdx];
-            });
-          }
+          const pMethods = MEIOS_PAGAMENTO.map((m) => m.codigo);
+          const passo = e.key === 'ArrowRight' ? 1 : -1;
+          setPaymentForm((current) => pMethods[(pMethods.indexOf(current) + passo + pMethods.length) % pMethods.length]);
           return;
         }
       }
@@ -1483,7 +1497,7 @@ ${avisoPendentes(fila.length)}`);
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cart, total, isStandby, isCheckoutOpen, payments, isPaymentValueModalOpen, isChangeModalOpen, tef, pix, sitef, paymentValue, paymentForm, isConsultaOpen, isNfceListOpen, isPrintSelected, cancelarItem, ajudaAberta, categoriaAberta, isStartupModalOpen]);
+  }, [cart, total, isStandby, isCheckoutOpen, payments, etapa, isChangeModalOpen, tef, pix, sitef, paymentValue, paymentForm, isConsultaOpen, isNfceListOpen, isPrintSelected, cancelarItem, ajudaAberta, categoriaAberta, isStartupModalOpen]);
 
   /** Ajuda dos atalhos: qualquer tecla fecha (e não chega ao campo do EAN) */
   useEffect(() => {
@@ -1686,90 +1700,95 @@ ${avisoPendentes(fila.length)}`);
             )}
             
             {/* Product Search Form / Checkout Portal */}
-            {isCheckoutOpen ? (
-              <div className="space-y-4 bg-white p-4 rounded-lg border border-emerald-300 border-l-2 border-l-emerald-500 relative shrink-0">
-                <div className="flex justify-between items-center pb-2 border-b border-stone-100">
-                  <h3 className="text-sm font-black text-emerald-700 flex items-center gap-1.5 uppercase tracking-wide">
-                    <CheckCircle size={16} className="text-emerald-600 animate-pulse" />
-                    Finalizar Cupom
-                  </h3>
-                  <button 
-                    onClick={closeCheckout}
-                    className="text-xs font-semibold text-stone-600 hover:text-rose-600 px-2.5 py-1 rounded-lg border border-stone-300 hover:bg-stone-100 transition-colors cursor-pointer"
-                  >
-                    Voltar (Esc)
-                  </button>
-                </div>
-
-                {/* Resumo de Valores */}
-                <div className="bg-stone-50 p-3 rounded-lg border border-stone-200 space-y-1.5 text-xs">
-                  <div className="flex justify-between">
-                    <span className="text-stone-500 font-medium">Total da Venda:</span>
-                    <span className="font-bold text-stone-800">{formatCurrency(total)}</span>
+            {isCheckoutOpen && (
+              <div className="fixed inset-0 bg-stone-950/70 backdrop-blur-xs flex items-center justify-center p-4 z-[140] animate-in fade-in duration-200">
+                <AvisoMenuFiscal />
+                {/* Tamanho fixo (não muda entre as abas) e tudo grande para o monitor touch */}
+                <div role="dialog" aria-modal="true" aria-label="Finalizar cupom" className="bg-white border border-stone-200 rounded-2xl shadow-2xl w-full max-w-5xl h-[min(740px,94dvh)] flex flex-col animate-in zoom-in-95 duration-200">
+                  <div className="flex justify-between items-center px-6 pt-4 pb-2 shrink-0">
+                    <h3 className="text-base font-black text-emerald-700 flex items-center gap-2 uppercase tracking-wide">
+                      <CheckCircle size={20} className="text-emerald-600" />
+                      Finalizar Cupom
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={closeCheckout}
+                      title="Voltar ao cupom"
+                      data-dica-desc="Esc volta uma aba; na primeira, volta ao cupom"
+                      className="size-11 grid place-items-center rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-100 cursor-pointer"
+                    >
+                      <X size={24} />
+                    </button>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-stone-500 font-medium">Total Pago:</span>
-                    <span className="font-bold text-blue-600">{formatCurrency(totalPago)}</span>
+                  <div className="flex-1 min-h-0 flex">
+                  <div className="flex-1 min-w-0 flex flex-col">
+                  {/* Abas dos passos: Enter avança, Esc volta */}
+                  <div role="tablist" className="grid grid-cols-3 gap-1 border-b border-stone-200 px-6 shrink-0">
+                    {([[1, 'Cliente e ajustes'], [2, 'Pagamento'], [3, 'Valor recebido']] as const).map(([n, nome]) => (
+                      <button
+                        key={n}
+                        type="button"
+                        role="tab"
+                        aria-selected={etapa === n}
+                        onClick={() => (n === 3 && !isFullyPaid ? openPaymentValueModal() : setEtapa(n))}
+                        className={`-mb-px flex items-center gap-2 min-h-14 px-2 text-sm font-semibold border-b-[3px] cursor-pointer transition-colors ${etapa === n ? 'border-blue-600 text-blue-700' : 'border-transparent text-stone-500 hover:text-stone-800'}`}
+                      >
+                        <span className={`size-7 shrink-0 rounded-full grid place-items-center text-sm font-black ${etapa === n ? 'bg-blue-600 text-white' : n < etapa ? 'bg-emerald-100 text-emerald-700' : 'bg-stone-100 text-stone-500'}`}>{n}</span>
+                        <span className="truncate">{nome}</span>
+                      </button>
+                    ))}
                   </div>
-                  {!isFullyPaid ? (
-                    <div className="flex justify-between text-xs font-bold text-amber-600 pt-1.5 border-t border-dashed border-stone-200">
-                      <span>Restante a Pagar:</span>
-                      <span>{formatCurrency(remainingValue)}</span>
-                    </div>
-                  ) : (
-                    <div className="flex justify-between text-xs font-bold text-emerald-600 pt-1.5 border-t border-dashed border-stone-200">
-                      <span>Status:</span>
-                      <span>PAGAMENTO CONCLUÍDO</span>
-                    </div>
-                  )}
-                </div>
+              <div className="flex-1 min-h-0 space-y-5 px-6 py-5 overflow-y-auto">
 
-                {/* Consumidor, desconto/acréscimo e intermediador da transação (Requisitos IV, VIII e XI) */}
+                {/* Aba 1: consumidor, desconto/acréscimo e intermediador da transação (Requisitos IV, VIII e XI) */}
+                {etapa === 1 && (<>
                 <div
-                  className="space-y-2.5 text-xs"
+                  className="space-y-4"
                   onKeyDown={(e) => {
                     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') e.stopPropagation();
                   }}
                 >
                   <div>
-                    <div className="flex justify-between items-center mb-1">
-                      <span className="flex items-center gap-2">
-                        <label htmlFor="consumidorDoc" className="text-xs font-semibold text-stone-500">{estrangeiro ? 'Documento estrangeiro' : 'CPF/CNPJ do consumidor'}</label>
-                        <span title="Estrangeiro" data-dica-desc="Consumidor sem CPF, identificado por documento estrangeiro (passaporte etc.): sai NFC-e">
-                          <Toggle checked={estrangeiro} onChange={(v) => { setEstrangeiro(v); setConsumidorDoc(''); setConsumidorIe(''); }} size="sm" label="Estrangeiro" />
-                        </span>
-                        <button
-                          type="button"
-                          onClick={pedirCpf}
-                          title="Cliente digita (11)"
-                          data-dica-desc="Abre o teclado na tela do cliente para ele digitar o CPF"
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-700 hover:underline cursor-pointer"
-                        >
-                          <Monitor size={12} /> Cliente digita
-                        </button>
-                      </span>
-                      <span className={`text-[10px] font-black ${docInvalido || (modeloVenda === '55' && !docConsumidor) ? 'text-rose-600' : 'text-blue-700'}`}>
+                    <div className="flex justify-between items-center gap-2 mb-1.5">
+                      <label htmlFor="consumidorDoc" className="text-sm font-semibold text-stone-500">{estrangeiro ? 'Documento estrangeiro' : 'CPF/CNPJ do consumidor'}</label>
+                      <span className={`shrink-0 text-xs font-black ${docInvalido || (modeloVenda === '55' && !docConsumidor) ? 'text-rose-600' : 'text-blue-700'}`}>
                         {docInvalido ? 'INVÁLIDO' : modeloVenda === '55' ? (docConsumidor ? 'NF-e (modelo 55)' : 'NF-e: INFORME O CPF/CNPJ') : 'NFC-e (modelo 65)'}
                       </span>
                     </div>
-                    <input
-                      id="consumidorDoc"
-                      className="w-full bg-blue-500/[0.03] p-2 px-3 text-sm font-mono"
-                      inputMode={estrangeiro ? 'text' : 'numeric'}
-                      placeholder="Não informado"
-                      value={consumidorDoc}
-                      maxLength={estrangeiro ? 20 : 18}
-                      onFocus={(e) => e.target.select()}
-                      // idEstrangeiro da NF-e: 5 a 20 caracteres, sem espaço
-                      onChange={(e) => setConsumidorDoc(estrangeiro ? e.target.value.replace(/[^A-Za-z0-9./-]/g, '').toUpperCase().slice(0, 20) : digitos(e.target.value).slice(0, 14))}
-                    />
+                    {/* Campo e, logo depois dele, os botões Estrangeiro e Cliente digita, da mesma altura */}
+                    <div className="flex gap-2">
+                      <input
+                        id="consumidorDoc"
+                        autoFocus
+                        className="flex-1 min-w-0 bg-blue-500/[0.03] h-14 px-4 text-xl font-mono"
+                        inputMode={estrangeiro ? 'text' : 'numeric'}
+                        placeholder="Não informado"
+                        value={consumidorDoc}
+                        maxLength={estrangeiro ? 20 : 18}
+                        onFocus={(e) => e.target.select()}
+                        // idEstrangeiro da NF-e: 5 a 20 caracteres, sem espaço
+                        onChange={(e) => setConsumidorDoc(estrangeiro ? e.target.value.replace(/[^A-Za-z0-9./-]/g, '').toUpperCase().slice(0, 20) : digitos(e.target.value).slice(0, 14))}
+                      />
+                      <span className="flex" title="Estrangeiro" data-dica-desc="Consumidor sem CPF, identificado por documento estrangeiro (passaporte etc.): sai NFC-e">
+                        <Toggle checked={estrangeiro} onChange={(v) => { setEstrangeiro(v); setConsumidorDoc(''); setConsumidorIe(''); }} label="Estrangeiro" className="h-14" />
+                      </span>
+                      <button
+                        type="button"
+                        onClick={pedirCpf}
+                        title="Cliente digita (11)"
+                        data-dica-desc="Abre o teclado na tela do cliente para ele digitar o CPF"
+                        className="shrink-0 inline-flex items-center gap-2 h-14 px-4 rounded-lg border border-blue-300 bg-blue-50 text-sm font-semibold text-blue-700 hover:bg-blue-100 cursor-pointer transition-colors"
+                      >
+                        <Monitor size={20} className="shrink-0" /> Cliente digita
+                      </button>
+                    </div>
                   </div>
                   {docConsumidor.length === 11 && (
                     <div>
-                      <label htmlFor="consumidorIe" className="block text-xs font-semibold text-stone-500 mb-1">IE de produtor rural (emite NF-e)</label>
+                      <label htmlFor="consumidorIe" className="block text-sm font-semibold text-stone-500 mb-1.5">IE de produtor rural (emite NF-e)</label>
                       <input
                         id="consumidorIe"
-                        className="w-full bg-blue-500/[0.03] p-2 px-3 text-sm font-mono"
+                        className="w-full bg-blue-500/[0.03] h-12 px-4 text-lg font-mono"
                         placeholder="Não é produtor"
                         value={consumidorIe}
                         maxLength={20}
@@ -1778,130 +1797,222 @@ ${avisoPendentes(fila.length)}`);
                       />
                     </div>
                   )}
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-semibold text-stone-500 mb-1">Desconto</label>
-                      <NumberField scale={2} value={descontoTotal} onChange={setDescontoTotal} className="w-full bg-blue-500/[0.03] p-2 px-3 text-sm" />
+                      <label className="block text-sm font-semibold text-stone-500 mb-1.5">Desconto</label>
+                      <NumberField scale={2} value={descontoTotal} onChange={setDescontoTotal} className="w-full bg-blue-500/[0.03] h-14 px-4 text-xl" />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-stone-500 mb-1">Acréscimo</label>
-                      <NumberField scale={2} value={acrescimoTotal} onChange={setAcrescimoTotal} className="w-full bg-blue-500/[0.03] p-2 px-3 text-sm" />
+                      <label className="block text-sm font-semibold text-stone-500 mb-1.5">Acréscimo</label>
+                      <NumberField scale={2} value={acrescimoTotal} onChange={setAcrescimoTotal} className="w-full bg-blue-500/[0.03] h-14 px-4 text-xl" />
                     </div>
                   </div>
-                  <Toggle checked={discriminar} onChange={setDiscriminar} label="Mostrar desconto/acréscimo no documento" size="sm" />
+                  <Toggle checked={discriminar} onChange={setDiscriminar} label="Mostrar desconto/acréscimo no documento" />
                   {intermediadores.some((i) => i.tipo === 'T' && i.ativo) && (
                     <div>
-                      <label className="block text-xs font-semibold text-stone-500 mb-1">Intermediador da transação</label>
+                      <label className="block text-sm font-semibold text-stone-500 mb-1.5">Intermediador da transação</label>
                       <CampoIntermediador
-                        className="w-full bg-blue-500/[0.03] p-2 px-3 text-sm" lista={intermediadores.filter((i) => i.tipo === 'T' && i.ativo)}
+                        className="w-full bg-blue-500/[0.03] h-12 px-4 text-base" lista={intermediadores.filter((i) => i.tipo === 'T' && i.ativo)}
                         valor={interTransacao} onChange={setInterTransacao} vazio="Venda direta (código, nome ou CNPJ)"
                       />
                     </div>
                   )}
                 </div>
 
-                {/* Forma de Pagamento */}
-                {!isFullyPaid && (
-                  <div className="space-y-3">
-                    <div>
-                      <div className="flex justify-between items-center mb-1.5">
-                        <span className="block text-xs font-semibold text-stone-500">Forma de Pagamento</span>
-                        <span className="text-[9px] text-stone-500 font-medium">Setas [↑ / ↓] para escolher</span>
-                      </div>
-                      <div className="border border-stone-200 rounded-lg divide-y divide-stone-200 overflow-hidden max-h-56 overflow-y-auto">
-                        {MEIOS_PAGAMENTO.map(({ codigo: form, nome }) => {
-                          const isSelected = paymentForm === form;
-                          return (
-                            <button
-                              key={form}
-                              ref={isSelected ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}
-                              type="button"
-                              onClick={() => {
-                                setPaymentForm(form);
-                                openPaymentValueModal();
-                              }}
-                              className={`w-full flex items-center justify-between px-3 py-3 text-sm font-semibold transition-colors cursor-pointer ${
-                                isSelected
-                                  ? 'bg-blue-600 text-white'
-                                  : 'bg-white text-stone-700 hover:bg-stone-100'
-                              }`}
-                            >
-                              <div className="flex items-center gap-2">
-                                <span className={`w-2 h-2 rounded-full ${isSelected ? 'bg-white animate-pulse' : 'bg-stone-300'}`} />
-                                <span className="uppercase tracking-wide">{nome}</span>
-                              </div>
-                              {isSelected && <span className="text-[9px] font-semibold bg-blue-700 px-1.5 py-0.5 rounded text-white animate-pulse">Ativo</span>}
-                            </button>
-                          );
-                        })}
-                      </div>
-                      <div className="text-center py-2 mt-3 text-[11px] font-semibold text-blue-600 bg-blue-50 border border-blue-100 rounded-lg">
-                        Pressione [ENTER] ou toque para lançar o valor
-                      </div>
+                <button type="button" onClick={() => setEtapa(2)} className={`${BOTAO_PRIMARIO} w-full h-14 text-base!`}>
+                  Avançar para o pagamento (Enter)
+                </button>
+                </>)}
+
+                {/* Aba 2: forma de pagamento */}
+                {etapa === 2 && isFullyPaid && (
+                  <p className="text-center text-sm font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl py-3">
+                    Pagamento concluído: Enter vai para a emissão.
+                  </p>
+                )}
+                {etapa === 2 && !isFullyPaid && (
+                  <div>
+                    <div className="flex justify-between items-center mb-2">
+                      <span className="block text-sm font-semibold text-stone-500">Forma de pagamento</span>
+                      <span className="text-xs text-stone-500 font-medium">Toque no card ou use as setas [← ↑ → ↓] e Enter</span>
+                    </div>
+                    {/* Todas à vista, em cards com o ícone do tipo de recebimento */}
+                    <div className="grid grid-cols-3 gap-2.5">
+                      {MEIOS_PAGAMENTO.map(({ codigo: form, nome }) => {
+                        const isSelected = paymentForm === form;
+                        const Icone = ICONE_PAGAMENTO[form] ?? MoreHorizontal;
+                        return (
+                          <button
+                            key={form}
+                            type="button"
+                            onClick={() => {
+                              setPaymentForm(form);
+                              openPaymentValueModal();
+                            }}
+                            className={`flex items-center gap-3 min-h-16 px-4 py-2 rounded-xl border text-left text-sm font-semibold leading-tight transition-colors cursor-pointer ${
+                              isSelected
+                                ? 'bg-blue-600 border-blue-600 text-white shadow-sm'
+                                : 'bg-white border-stone-200 text-stone-700 hover:bg-blue-50 hover:border-blue-200'
+                            }`}
+                          >
+                            <Icone size={26} className={`shrink-0 ${isSelected ? 'text-white' : 'text-blue-600'}`} />
+                            <span>{nome}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
 
-                {/* Lista de Pagamentos Lançados */}
-                {payments.length > 0 && (
-                  <div className="space-y-1.5 font-sans">
-                    <span className="block text-xs font-semibold text-stone-500">Pagamentos Lançados</span>
-                    <div className="border border-stone-200 rounded-lg divide-y divide-stone-200 overflow-hidden max-h-28 overflow-y-auto">
-                      {payments.map((p) => (
-                        <div key={p.id} className="flex justify-between items-center p-2 bg-white text-[10px]">
-                          <span className="font-semibold text-stone-700 uppercase truncate">
-                            {nomeMeioPagamento(p.tPag)}
-                            <span className="text-stone-400 normal-case font-normal"> · {intermediadores.find((i) => i.id === p.intermediadorId)?.nome_fantasia}</span>
-                          </span>
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-mono font-bold text-stone-900">{formatCurrency(p.valor)}</span>
-                            <button
-                              type="button"
-                              onClick={() => removePayment(p.id)}
-                              className="text-stone-400 hover:text-red-500 transition-colors p-0.5 rounded cursor-pointer"
-                              title="Remover pagamento"
-                            >
-                              <Trash2 size={12} />
-                            </button>
-                          </div>
+                {/* Aba 3: valor recebido na forma escolhida */}
+                {etapa === 3 && !isFullyPaid && (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="inline-flex items-center gap-2 text-sm font-bold bg-blue-50 text-blue-700 border border-blue-200 px-3 py-1.5 rounded-lg tracking-wide uppercase">
+                        {(() => { const Icone = ICONE_PAGAMENTO[paymentForm] ?? MoreHorizontal; return <Icone size={18} />; })()}
+                        {nomeMeioPagamento(paymentForm)}
+                      </span>
+                      <span className="text-sm text-stone-500">
+                        Restante: <span className="font-bold font-mono text-amber-700">{formatCurrency(remainingValue)}</span>
+                      </span>
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-semibold text-stone-500 mb-1.5">Valor recebido</label>
+                      <div className="relative">
+                        <NumberField
+                          inputRef={paymentValueInputRef}
+                          scale={2}
+                          className="w-full bg-blue-500/[0.03] text-stone-900 pl-16 pr-4 h-20 text-4xl font-bold outline-none"
+                          value={paymentValue}
+                          onChange={setPaymentValue}
+                        />
+                        <span className="absolute left-5 top-1/2 -translate-y-1/2 font-mono text-xl font-bold text-stone-400">R$</span>
+                      </div>
+                    </div>
+
+                    {/* Troco previsto: dinheiro acima do restante */}
+                    {paymentForm === '01' && !isNaN(parseFloat(paymentValue.replace(',', '.'))) && round2(parseFloat(paymentValue.replace(',', '.'))) > remainingValue && (
+                      <div className="text-sm font-semibold text-emerald-700 flex justify-between items-center bg-emerald-50 border border-emerald-200 px-4 py-2.5 rounded-xl">
+                        <span>Troco previsto:</span>
+                        <span className="font-mono font-black text-xl">
+                          {formatCurrency(round2(parseFloat(paymentValue.replace(',', '.')) - remainingValue))}
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Intermediador do pagamento e dados do cartão (Requisito XI) */}
+                    <div>
+                      <label className="block text-sm font-semibold text-stone-500 mb-1.5">Intermediador do pagamento{pafUf === null && <span className="font-normal text-stone-400"> (opcional)</span>}</label>
+                      <CampoIntermediador
+                        className="w-full bg-blue-500/[0.03] disabled:bg-stone-50 h-12 px-4 text-base font-medium text-stone-800"
+                        lista={intermediadoresPagamento} valor={payInter} onChange={setPayInter} vazio="Código, nome ou CNPJ"
+                      />
+                    </div>
+                    {meioTef && (
+                      <Toggle checked={cartaoAMao} onChange={setCartaoAMao} label="Lançar à mão, sem TEF (maquininha à parte)" />
+                    )}
+                    {meioPixBanco && (
+                      <Toggle checked={cartaoAMao} onChange={setCartaoAMao} label="Lançar à mão, sem cobrança no banco (PIX conferido pelo caixa)" />
+                    )}
+                    {meioCartao && !viaTef && !viaPixBanco && (
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-sm font-semibold text-stone-500 mb-1.5">Bandeira</label>
+                          <select className="w-full bg-blue-500/[0.03] disabled:bg-stone-50 h-12 px-4 text-base font-medium text-stone-800" value={payBandeira} onChange={(e) => setPayBandeira(e.target.value)}>
+                            <option value="">Não informada</option>
+                            {BANDEIRAS.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
+                          </select>
                         </div>
-                      ))}
+                        <div>
+                          <label className="block text-sm font-semibold text-stone-500 mb-1.5">Autorização</label>
+                          <input
+                            className="w-full bg-blue-500/[0.03] disabled:bg-stone-50 h-12 px-4 text-base font-medium text-stone-800 font-mono"
+                            value={payAutorizacao}
+                            maxLength={128}
+                            onFocus={(e) => e.target.select()}
+                            onChange={(e) => setPayAutorizacao(e.target.value)}
+                          />
+                        </div>
+                      </div>
+                    )}
+                    <div className="grid grid-cols-[1fr_90px] gap-3">
+                      <div>
+                        <label className="block text-sm font-semibold text-stone-500 mb-1.5">CNPJ onde o pagamento foi processado</label>
+                        <input
+                          className="w-full bg-blue-500/[0.03] disabled:bg-stone-50 h-12 px-4 text-base font-medium text-stone-800 font-mono"
+                          inputMode="numeric"
+                          placeholder="Opcional"
+                          value={payCnpj}
+                          maxLength={14}
+                          onFocus={(e) => e.target.select()}
+                          onChange={(e) => setPayCnpj(digitos(e.target.value).slice(0, 14))}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-semibold text-stone-500 mb-1.5">UF</label>
+                        <input
+                          className="w-full bg-blue-500/[0.03] disabled:bg-stone-50 h-12 px-4 text-base font-medium text-stone-800 font-mono uppercase"
+                          value={payUf}
+                          maxLength={2}
+                          disabled={!payCnpj}
+                          onFocus={(e) => e.target.select()}
+                          onChange={(e) => setPayUf(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <button
+                        type="button"
+                        onClick={closePaymentValueModal}
+                        className={`${BOTAO_SECUNDARIO} w-full h-14 text-base!`}
+                      >
+                        Voltar (Esc)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={addPayment}
+                        className={`${BOTAO} w-full h-14 text-base! bg-emerald-600 hover:bg-emerald-700 text-white`}
+                      >
+                        Lançar (Enter)
+                      </button>
                     </div>
                   </div>
                 )}
 
                 {/* Troco acumulado se ultrapassar com dinheiro */}
                 {totalPago > total && payments.some(p => p.tPag === '01') && (
-                  <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-lg text-center">
-                    <span className="block text-sm font-black text-emerald-800 uppercase tracking-widest mb-1">Troco</span>
-                    <span className="text-5xl font-black text-emerald-700 tracking-tight font-mono">
+                  <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-center">
+                    <span className="block text-base font-black text-emerald-800 uppercase tracking-widest mb-1">Troco</span>
+                    <span className="text-6xl font-black text-emerald-700 tracking-tight font-mono">
                       {formatCurrency(round2(totalPago - total))}
                     </span>
                   </div>
                 )}
 
-                {/* Botão Finalizar Cupom definitivo */}
-                {isFullyPaid && (
-                  <div className="space-y-2 bg-stone-50 p-3 rounded-lg border border-stone-200 mt-4">
-                    <span className="block text-center text-[10px] font-semibold text-stone-500 uppercase tracking-widest mb-1">
-                      Selecione com as setas ▲ ▼ e confirme com ENTER
+                {/* Aba 3 já paga: emissão */}
+                {etapa === 3 && isFullyPaid && (
+                  <div className="space-y-2.5 bg-stone-50 p-4 rounded-xl border border-stone-200">
+                    <span className="block text-center text-xs font-semibold text-stone-500 uppercase tracking-widest">
+                      Toque para emitir, ou escolha com as setas ▲ ▼ e confirme com ENTER
                     </span>
                     <button
                       type="button"
                       onClick={() => handleFinalize(true)}
                       disabled={emitindo}
-                      className={`w-full flex items-center justify-between gap-1.5 px-4 py-3 rounded-lg text-sm border transition-colors cursor-pointer ${
+                      className={`w-full flex items-center justify-between gap-2 px-5 min-h-16 rounded-xl text-base border transition-colors cursor-pointer ${
                         isPrintSelected
                           ? 'bg-emerald-600 border-emerald-600 text-white font-bold'
-                          : 'bg-white border-stone-300 text-stone-500 font-medium hover:bg-stone-100'
+                          : 'bg-white border-stone-300 text-stone-600 font-semibold hover:bg-stone-100'
                       }`}
                     >
-                      <span className="flex items-center gap-2">
-                        <CheckCircle size={16} />
+                      <span className="flex items-center gap-2.5">
+                        <Printer size={22} />
                         {emitindo ? 'Emitindo…' : 'Emitir e imprimir DANFE (F2)'}
                       </span>
                       {isPrintSelected && (
-                        <span className="text-[10px] bg-emerald-700 px-2 py-0.5 rounded font-bold tracking-wider">
+                        <span className="text-xs bg-emerald-700 px-2 py-1 rounded font-bold tracking-wider">
                           ▲ SELECIONADO ▼
                         </span>
                       )}
@@ -1910,18 +2021,18 @@ ${avisoPendentes(fila.length)}`);
                       type="button"
                       onClick={() => handleFinalize(false)}
                       disabled={emitindo}
-                      className={`w-full flex items-center justify-between gap-1.5 px-4 py-3 rounded-lg text-sm border transition-colors cursor-pointer ${
+                      className={`w-full flex items-center justify-between gap-2 px-5 min-h-16 rounded-xl text-base border transition-colors cursor-pointer ${
                         !isPrintSelected
                           ? 'bg-stone-800 border-stone-800 text-white font-bold'
-                          : 'bg-white border-stone-300 text-stone-500 font-medium hover:bg-stone-100'
+                          : 'bg-white border-stone-300 text-stone-600 font-semibold hover:bg-stone-100'
                       }`}
                     >
-                      <span className="flex items-center gap-2">
-                        <CheckCircle size={16} />
+                      <span className="flex items-center gap-2.5">
+                        <CheckCircle size={22} />
                         {emitindo ? 'Emitindo…' : 'Emitir sem imprimir'}
                       </span>
                       {!isPrintSelected && (
-                        <span className="text-[10px] bg-stone-600 px-2 py-0.5 rounded font-bold tracking-wider text-white">
+                        <span className="text-xs bg-stone-600 px-2 py-1 rounded font-bold tracking-wider text-white">
                           ▲ SELECIONADO ▼
                         </span>
                       )}
@@ -1929,7 +2040,67 @@ ${avisoPendentes(fila.length)}`);
                   </div>
                 )}
               </div>
-            ) : (
+                  </div>
+
+                  {/* Painel fixo à direita: resumo e pagamentos lançados sempre à vista, sem rolar a tela */}
+                  <aside className="w-[340px] shrink-0 border-l border-stone-200 bg-stone-50/70 flex flex-col gap-4 p-5 min-h-0">
+                    <div className="grid gap-2.5 shrink-0">
+                      <div className="rounded-xl bg-white border border-stone-200 px-4 py-2.5 text-center">
+                        <p className="text-xs font-semibold text-stone-500 uppercase tracking-wide">Total da venda</p>
+                        <p className="text-2xl font-black text-stone-900">{formatCurrency(total)}</p>
+                      </div>
+                      <div className="rounded-xl bg-white border border-stone-200 px-4 py-2.5 text-center">
+                        <p className="text-xs font-semibold text-stone-500 uppercase tracking-wide">Total pago</p>
+                        <p className="text-2xl font-black text-blue-700">{formatCurrency(totalPago)}</p>
+                      </div>
+                      {!isFullyPaid ? (
+                        <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-2.5 text-center">
+                          <p className="text-xs font-semibold text-amber-700 uppercase tracking-wide">Restante a pagar</p>
+                          <p className="text-2xl font-black text-amber-700">{formatCurrency(remainingValue)}</p>
+                        </div>
+                      ) : (
+                        <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-center">
+                          <p className="text-xs font-semibold text-emerald-700 uppercase tracking-wide">Situação</p>
+                          <p className="text-lg font-black text-emerald-700 leading-8">PAGAMENTO CONCLUÍDO</p>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex-1 min-h-0 flex flex-col">
+                      <span className="block text-sm font-semibold text-stone-500 mb-1.5">Pagamentos lançados</span>
+                      {payments.length ? (
+                        <div className="flex-1 min-h-0 overflow-y-auto space-y-2">
+                          {payments.map((p) => (
+                            <div key={p.id} className="rounded-xl border border-stone-200 bg-white px-4 py-3">
+                              <div className="flex items-baseline justify-between gap-2">
+                                <span className="text-base font-bold text-stone-800 uppercase truncate">{nomeMeioPagamento(p.tPag)}</span>
+                                <span className="shrink-0 font-mono font-black text-xl text-stone-900">{formatCurrency(p.valor)}</span>
+                              </div>
+                              <div className="mt-2 flex items-center justify-between gap-2">
+                                <span className="text-sm text-stone-500 truncate">{intermediadores.find((i) => i.id === p.intermediadorId)?.nome_fantasia}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => removePayment(p.id)}
+                                  className="shrink-0 inline-flex items-center gap-1.5 h-10 px-3 rounded-lg border border-rose-300 bg-white text-sm font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                  title="Remover pagamento"
+                                  data-dica-desc="Tira este pagamento da venda (pede confirmação)"
+                                >
+                                  <Trash2 size={18} className="shrink-0" />
+                                  Remover
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-sm text-stone-400">Nenhum pagamento lançado.</p>
+                      )}
+                    </div>
+                  </aside>
+                  </div>
+                </div>
+              </div>
+            )}
               <div className="space-y-4 relative shrink-0">
                   
                   {/* EAN Input */}
@@ -1955,7 +2126,7 @@ ${avisoPendentes(fila.length)}`);
                         value={ean}
                         onChange={e => setEan(e.target.value)}
                         onKeyDown={handleEanKeyDown}
-                        disabled={isLoading}
+                        disabled={isLoading || isCheckoutOpen}
                       />
                       <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-stone-400">
                         <Search size={22} />
@@ -2063,10 +2234,9 @@ ${avisoPendentes(fila.length)}`);
                     );
                   })()}
               </div>
-            )}
 
             {/* Promoções e datas comemorativas (BM-Master → Imagens do PDV) */}
-            {!isCheckoutOpen && <Vitrine />}
+            <Vitrine />
          </div>
 
          {/* Right Side: Receipt List */}
@@ -2454,138 +2624,6 @@ ${avisoPendentes(fila.length)}`);
       )}
 
 
-
-      {/* Modal de Digitação de Valor do Pagamento */}
-      {isPaymentValueModalOpen && (
-        <div className="fixed inset-0 bg-stone-950/70 backdrop-blur-xs flex items-center justify-center p-4 z-[150] animate-in fade-in duration-200">
-          <AvisoMenuFiscal />
-          <div role="dialog" aria-modal="true" className="bg-white border border-stone-200 rounded-2xl shadow-2xl w-full max-w-sm p-5 animate-in zoom-in-95 duration-200 flex flex-col">
-            <div className="flex justify-between items-center mb-4">
-              <span className="text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-1 rounded-lg tracking-wider uppercase">
-                {nomeMeioPagamento(paymentForm)}
-              </span>
-              <button 
-                onClick={closePaymentValueModal}
-                title="Fechar (Esc)"
-                className="p-1 rounded text-stone-400 hover:text-stone-700 cursor-pointer"
-              >
-                <X size={16} />
-              </button>
-            </div>
-            
-            <div className="mb-5 space-y-1">
-              <h4 className="text-base font-bold text-stone-900">Digite o valor do pagamento</h4>
-              <p className="text-xs text-stone-500 flex justify-between">
-                <span>Restante a pagar:</span>
-                <span className="font-bold font-mono text-emerald-700">
-                  {formatCurrency(remainingValue)}
-                </span>
-              </p>
-            </div>
-
-            <div className="relative mb-5">
-              <NumberField
-                inputRef={paymentValueInputRef}
-                scale={2}
-                className="w-full bg-blue-500/[0.03] text-stone-900 pl-14 pr-4 py-3 text-3xl font-bold outline-none"
-                value={paymentValue}
-                onChange={setPaymentValue}
-              />
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 font-mono text-lg font-bold text-stone-400">R$</span>
-            </div>
-
-            {/* Intermediador do pagamento e dados do cartão (Requisito XI) */}
-            <div className="space-y-3 mb-5 text-xs">
-              <div>
-                <label className="block text-xs font-semibold text-stone-500 mb-1">Intermediador do pagamento{pafUf === null && <span className="font-normal text-stone-400"> (opcional)</span>}</label>
-                <CampoIntermediador
-                  className="w-full bg-blue-500/[0.03] disabled:bg-stone-50 px-3 py-2 text-sm font-medium text-stone-800"
-                  lista={intermediadoresPagamento} valor={payInter} onChange={setPayInter} vazio="Código, nome ou CNPJ"
-                />
-              </div>
-              {meioTef && (
-                <Toggle checked={cartaoAMao} onChange={setCartaoAMao} size="sm" label="Lançar à mão, sem TEF (maquininha à parte)" />
-              )}
-              {meioPixBanco && (
-                <Toggle checked={cartaoAMao} onChange={setCartaoAMao} size="sm" label="Lançar à mão, sem cobrança no banco (PIX conferido pelo caixa)" />
-              )}
-              {meioCartao && !viaTef && !viaPixBanco && (
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-500 mb-1">Bandeira</label>
-                    <select className="w-full bg-blue-500/[0.03] disabled:bg-stone-50 px-3 py-2 text-sm font-medium text-stone-800" value={payBandeira} onChange={(e) => setPayBandeira(e.target.value)}>
-                      <option value="">Não informada</option>
-                      {BANDEIRAS.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-500 mb-1">Autorização</label>
-                    <input
-                      className="w-full bg-blue-500/[0.03] disabled:bg-stone-50 px-3 py-2 text-sm font-medium text-stone-800 font-mono"
-                      value={payAutorizacao}
-                      maxLength={128}
-                      onFocus={(e) => e.target.select()}
-                      onChange={(e) => setPayAutorizacao(e.target.value)}
-                    />
-                  </div>
-                </div>
-              )}
-              <div className="grid grid-cols-[1fr_70px] gap-2">
-                <div>
-                  <label className="block text-xs font-semibold text-stone-500 mb-1">CNPJ onde o pagamento foi processado</label>
-                  <input
-                    className="w-full bg-blue-500/[0.03] disabled:bg-stone-50 px-3 py-2 text-sm font-medium text-stone-800 font-mono"
-                    inputMode="numeric"
-                    placeholder="Opcional"
-                    value={payCnpj}
-                    maxLength={14}
-                    onFocus={(e) => e.target.select()}
-                    onChange={(e) => setPayCnpj(digitos(e.target.value).slice(0, 14))}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-stone-500 mb-1">UF</label>
-                  <input
-                    className="w-full bg-blue-500/[0.03] disabled:bg-stone-50 px-3 py-2 text-sm font-medium text-stone-800 font-mono uppercase"
-                    value={payUf}
-                    maxLength={2}
-                    disabled={!payCnpj}
-                    onFocus={(e) => e.target.select()}
-                    onChange={(e) => setPayUf(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))}
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Troco preview if value exceeds remaining amount and paymentform is Dinheiro */}
-            {paymentForm === '01' && !isNaN(parseFloat(paymentValue.replace(',', '.'))) && round2(parseFloat(paymentValue.replace(',', '.'))) > remainingValue && (
-              <div className="mb-5 text-[11px] font-semibold text-emerald-700 flex justify-between items-center bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-lg">
-                <span>Troco Previsto:</span>
-                <span className="font-mono font-bold text-sm">
-                  {formatCurrency(round2(parseFloat(paymentValue.replace(',', '.')) - remainingValue))}
-                </span>
-              </div>
-            )}
-
-            <div className="grid grid-cols-2 gap-3 shrink-0">
-              <button 
-                type="button"
-                onClick={closePaymentValueModal}
-                className={`${BOTAO_SECUNDARIO} w-full`}
-              >
-                Voltar (Esc)
-              </button>
-              <button 
-                type="button"
-                onClick={addPayment}
-                className={`${BOTAO} w-full bg-emerald-600 hover:bg-emerald-700 text-white`}
-              >
-                Lançar (Enter)
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Modal do Troco (Change Modal) */}
       {isChangeModalOpen && (

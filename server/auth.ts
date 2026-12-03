@@ -3,6 +3,7 @@ import { getIronSession } from 'iron-session';
 import { abrirSessao, autenticar, ehRestaurante, ErroAcesso, pafUf } from './acessoErp.js';
 import { conferirCaixa, SEM_REGISTRO } from './caixas.js';
 import { sessionOptions, SessionData } from './session.js';
+import { pool } from './db.js';
 
 /**
  * Entrada vinda do Master (lançador de módulos), sem a tela de login:
@@ -104,6 +105,11 @@ export async function exigirSessao(req: Request, res: Response, next: NextFuncti
     // Sessão sem caixa (aberta antes da regra do computador registrado) também não vale
     if (!s.isLoggedIn || s.caixaId == null) return void res.status(401).json({ error: 'Sessão expirada. Entre novamente.' });
     res.locals.sessao = s;
+    // Sinal de vida do caixa para o monitor do PDV - Admin (ligado = sinal nos últimos 3 min). O PDV aberto chama a API
+    // pelo menos a cada minuto (transmissão das pendentes); grava no máximo a cada 30 s e não segura a requisição
+    pool
+      .query('UPDATE pdv_caixas SET ultimo_sinal = NOW() WHERE id = ? AND (ultimo_sinal IS NULL OR ultimo_sinal < NOW() - INTERVAL 30 SECOND)', [s.caixaId])
+      .catch((e) => console.error('Sinal do caixa:', e?.message));
     next();
   } catch (e) {
     next(e);

@@ -284,8 +284,15 @@ export function Mesas({ onFechar, onFecharConta }: { onFechar: () => void; onFec
                           type="button"
                           title={m.nome || undefined}
                           onClick={() => (setTipo('M'), void abrir(m.numero))}
-                          className={`rounded-lg border px-2 py-2 text-left cursor-pointer transition-colors ${aberta ? 'bg-amber-50 border-amber-300 hover:bg-amber-100' : 'bg-emerald-50/60 border-emerald-200 hover:bg-emerald-100'}`}
+                          className={`relative rounded-lg border px-2 py-2 text-left cursor-pointer transition-colors ${aberta ? 'bg-amber-50 border-amber-300 hover:bg-amber-100' : 'bg-emerald-50/60 border-emerald-200 hover:bg-emerald-100'}`}
                         >
+                          {/* Ocupada: luzinha vermelha neon acesa no canto */}
+                          {aberta && (
+                            <span aria-hidden className="absolute top-2 right-2 size-2.5">
+                              <span className="absolute inset-0 rounded-full bg-red-500 opacity-60 animate-ping" />
+                              <span className="absolute inset-0 rounded-full bg-red-500 shadow-[0_0_4px_1px_#ef4444,0_0_12px_3px_rgba(239,68,68,.55)]" />
+                            </span>
+                          )}
                           <span className="block text-lg font-black text-stone-900 leading-tight">{m.numero}</span>
                           <span className="block text-[11px] truncate text-stone-500">{aberta ? moeda(aberta.total) : m.nome || 'Livre'}</span>
                         </button>

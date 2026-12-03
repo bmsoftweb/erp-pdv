@@ -414,10 +414,11 @@ export function createNotasRouter() {
       try {
         await con.beginTransaction();
         await con.query(
-          `INSERT INTO mov_nfce (id_app, empresa_id, date_update, serie, numero, data, valor, cancelado)
-           VALUES (?, ?, ?, ?, ?, ?, ?, 'N')
+          // caixa_id: o monitor do PDV - Admin (erp-pdv-admin) soma vendas, ticket e dinheiro por caixa
+          `INSERT INTO mov_nfce (id_app, empresa_id, caixa_id, date_update, serie, numero, data, valor, cancelado)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'N')
            ON DUPLICATE KEY UPDATE date_update = VALUES(date_update), serie = VALUES(serie), numero = VALUES(numero), valor = VALUES(valor)`,
-          [v.idApp, empresa, agora, String(dados.serie ?? ''), Number(dados.numero) || 0, agora.slice(0, 10), m.totalNota],
+          [v.idApp, empresa, s.caixaId ?? null, agora, String(dados.serie ?? ''), Number(dados.numero) || 0, agora.slice(0, 10), m.totalNota],
         );
         await con.query('DELETE FROM mov_nfce_produtos WHERE mov_nfce_id_app = ?', [v.idApp]);
         for (const [k, l] of m.linhas.entries()) {

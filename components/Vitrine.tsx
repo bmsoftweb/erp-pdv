@@ -88,11 +88,14 @@ export function Vitrine({
   useEffect(() => {
     let vivo = true;
     const carregar = async () => {
-      let l: Exibida[] | null;
+      let l: Exibida[] | null = null;
       if (typeof caches !== 'undefined') {
-        await atualizarCache(CACHE, LISTA).catch(() => {});
+        const gravou = await atualizarCache(CACHE, LISTA).then(() => true, () => false);
         l = await lerCache(CACHE, LISTA).catch(() => null);
-      } else {
+        // Cache que não grava (sem rede ou navegador que recusa o put) e vazio: tenta online, como sem cache
+        if (!gravou && !l?.length) l = null;
+      }
+      if (l === null) {
         l = await fetch(LISTA)
           .then((r) => (r.ok ? r.json() : null))
           .then((x: Imagem[] | null) => x && doDia(x).map((i) => ({ id: i.id, titulo: i.titulo, src: urlDe(i) })))

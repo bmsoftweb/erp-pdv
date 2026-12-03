@@ -1,18 +1,23 @@
-
 import React from 'react';
+import { Square, SquareCheckBig } from 'lucide-react';
 
 interface ToggleProps {
   id?: string;
   checked: boolean;
   onChange: (valor: boolean) => void;
-  /** Texto ao lado do interruptor; sem ele, mostra "Sim" / "Não" */
+  /** Texto do botão; sem ele, mostra "Sim" / "Não" */
   label?: React.ReactNode;
   disabled?: boolean;
   title?: string;
   size?: 'sm' | 'md';
+  /** Classes a mais (ex.: altura igual à do campo vizinho) */
+  className?: string;
 }
 
-/** Interruptor liga/desliga: padrão para todo campo sim/não do painel */
+/**
+ * Sim/não do PDV: botão grande de marcar, fácil de acertar com o dedo no monitor touch (no PDV não se usa a
+ * chavinha liga/desliga do padrão dos painéis, pequena demais para o toque). Marcado fica verde.
+ */
 export const Toggle: React.FC<ToggleProps> = ({
   id,
   checked,
@@ -21,35 +26,28 @@ export const Toggle: React.FC<ToggleProps> = ({
   disabled,
   title,
   size = 'md',
+  className = '',
 }) => {
-  const trilho = size === 'sm' ? 'w-8 h-4' : 'w-10 h-5';
-  const botao = size === 'sm' ? 'w-3 h-3' : 'w-4 h-4';
-
+  const Icone = checked ? SquareCheckBig : Square;
   return (
     <button
       type="button"
       id={id}
-      role="switch"
+      role="checkbox"
       aria-checked={checked}
       disabled={disabled}
       title={title}
       onClick={() => onChange(!checked)}
-      className="inline-flex items-center gap-2.5 w-fit select-none cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none group"
+      className={`inline-flex items-center gap-2 w-fit rounded-lg border select-none cursor-pointer transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+        size === 'sm' ? 'min-h-9 px-3 text-xs' : 'min-h-11 px-4 text-sm'
+      } ${
+        checked
+          ? 'bg-emerald-50 border-emerald-400 text-emerald-800 dark:bg-emerald-900/30 dark:border-emerald-600 dark:text-emerald-300'
+          : 'bg-white border-stone-300 text-stone-600 hover:bg-stone-50 dark:bg-stone-800 dark:border-stone-600 dark:text-stone-300'
+      } shrink-0 ${className}`}
     >
-      <span
-        className={`${trilho} shrink-0 rounded-full p-0.5 flex items-center transition-colors group-focus-visible:ring-2 group-focus-visible:ring-blue-500 group-focus-visible:ring-offset-1 ${
-          checked ? 'bg-emerald-500 justify-end' : 'bg-stone-300 dark:bg-stone-600 justify-start'
-        }`}
-      >
-        <span className={`${botao} rounded-full bg-white shadow-sm transition-transform`} />
-      </span>
-      <span
-        className={`text-xs font-semibold ${
-          label ? 'text-stone-600 dark:text-stone-400 font-medium' : checked ? 'text-emerald-700 dark:text-emerald-400' : 'text-stone-500 dark:text-stone-400'
-        }`}
-      >
-        {label ?? (checked ? 'Sim' : 'Não')}
-      </span>
+      <Icone size={size === 'sm' ? 18 : 20} className={`shrink-0 ${checked ? 'text-emerald-600' : 'text-stone-400'}`} />
+      <span className="font-semibold">{label ?? (checked ? 'Sim' : 'Não')}</span>
     </button>
   );
 };

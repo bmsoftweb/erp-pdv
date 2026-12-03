@@ -2,6 +2,17 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.25 — 2026-12-02
+
+- Finalização da venda em modal com abas (Cliente e ajustes / Pagamento / Valor recebido; Enter avança, Esc volta), tamanho fixo e em duas colunas: à direita o resumo e os pagamentos lançados (botão Remover), sem rolar a tela.
+- Formas de pagamento em cards com ícone, todas à vista (setas ← ↑ → ↓); tudo grande para monitor touch. Intermediador do pagamento já escolhido quando há um só.
+- Campo do intermediador com lista própria logo abaixo do campo (setas, Enter, Esc), no lugar do `datalist` que o navegador desenhava fora do lugar no modal.
+- Sim/não do PDV: botão grande de marcar no lugar da chavinha; "Cliente digita" e "Estrangeiro" ao lado do CPF/CNPJ.
+- Produto com preço de venda zerado não entra no cupom.
+- Mesas ocupadas com luzinha vermelha neon no mapa do salão.
+- Vitrine busca as imagens online quando o cache do navegador não grava.
+- Monitor do PDV - Admin: sinal de vida do caixa (`pdv_caixas.ultimo_sinal`, no máximo a cada 30 s) e caixa da venda em `mov_nfce.caixa_id`.
+
 ## 0.1.24 — 2026-12-02
 
 PAF-NFC-e SC, Bloco II (bares e restaurantes), conforme `extras/2026-12-02_estudo_paf_bares_restaurantes.md`. Scripts em `extras/` (com reversão): `2026-12-01_pdv_caixas_serie.sql`, `2026-12-02_pdv_contas.sql`, `2026-12-02_pdv_contas_cozinha.sql`, `2026-12-02_pdv_mesas.sql`.

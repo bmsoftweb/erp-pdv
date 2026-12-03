@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useState } from 'react';
-import { Pencil, Plus } from 'lucide-react';
+import { ChevronDown, Pencil, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Janela, BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from './Janela';
 import { Toggle } from './Toggle';
@@ -25,7 +25,8 @@ const rotulo = (i: Intermediador) => `${i.codigo} · ${i.nome_fantasia} · ${for
 
 /**
  * Intermediador pelo código, nome fantasia ou CNPJ (Requisito XI, I; roteiro do Ato DIAT 56/2026, Teste 7): achou,
- * mostra código · nome · CNPJ; a lista de sugestões do navegador filtra enquanto digita. Não achou = 0.
+ * mostra código · nome · CNPJ; a lista logo abaixo do campo filtra enquanto digita (setas, Enter, Esc). Não achou = 0.
+ * Lista própria em vez do <datalist>, que o navegador desenhava fora do lugar dentro do modal.
  */
 export function CampoIntermediador({ lista, valor, onChange, vazio, className }: {
   lista: Intermediador[]; valor: number; onChange: (id: number) => void; vazio?: string; className?: string;
@@ -34,20 +35,51 @@ export function CampoIntermediador({ lista, valor, onChange, vazio, className }:
   const atual = lista.find((i) => i.id === valor);
   /** null = mostra o escolhido */
   const [texto, setTexto] = useState<string | null>(null);
+  const [aberta, setAberta] = useState(false);
+  const [marcado, setMarcado] = useState(0);
   const achar = (t: string) => {
     const s = t.trim().toLowerCase();
     const dig = digitos(t);
     return lista.find((i) => rotulo(i).toLowerCase() === s || i.codigo === t.trim() || i.nome_fantasia.toLowerCase() === s || (dig.length === 14 && i.cnpj === dig));
   };
+  const s = (texto ?? '').trim().toLowerCase();
+  const dig = digitos(texto ?? '');
+  const opcoes = s ? lista.filter((i) => rotulo(i).toLowerCase().includes(s) || (dig.length > 0 && i.cnpj.includes(dig))) : lista;
+  const escolher = (i: Intermediador) => (onChange(i.id), setTexto(null), setAberta(false));
+  const tecla = (e: React.KeyboardEvent) => {
+    // Com a lista aberta, setas/Enter/Esc são dela e não chegam aos atalhos do caixa
+    if (!aberta || !opcoes.length) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') setMarcado((m) => (m + (e.key === 'ArrowDown' ? 1 : opcoes.length - 1)) % opcoes.length);
+    else if (e.key === 'Enter') escolher(opcoes[Math.min(marcado, opcoes.length - 1)]);
+    else if (e.key === 'Escape') setAberta(false);
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
   return (
-    <>
+    <div className="relative">
       <input
-        list={id} value={texto ?? (atual ? rotulo(atual) : '')} placeholder={vazio} className={className}
-        onChange={(e) => (setTexto(e.target.value), onChange(achar(e.target.value)?.id ?? 0))}
-        onFocus={(e) => e.target.select()} onBlur={() => setTexto(null)}
+        role="combobox" aria-expanded={aberta} aria-controls={id} autoComplete="off"
+        value={texto ?? (atual ? rotulo(atual) : '')} placeholder={vazio} className={`${className ?? ''} pr-8`}
+        onChange={(e) => (setTexto(e.target.value), setAberta(true), setMarcado(0), onChange(achar(e.target.value)?.id ?? 0))}
+        onFocus={(e) => (e.target.select(), setAberta(true), setMarcado(Math.max(0, lista.findIndex((i) => i.id === valor))))}
+        onBlur={() => (setTexto(null), setAberta(false))} onKeyDown={tecla}
       />
-      <datalist id={id}>{lista.map((i) => <option key={i.id} value={rotulo(i)} />)}</datalist>
-    </>
+      <ChevronDown size={14} className={`pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 transition-transform ${aberta ? 'rotate-180' : ''}`} />
+      {aberta && opcoes.length > 0 && (
+        <ul id={id} role="listbox" className="absolute left-0 right-0 top-full z-50 mt-1 max-h-56 overflow-auto rounded-md border border-[rgba(120,113,108,.12)] bg-white py-1 text-sm shadow-lg">
+          {opcoes.map((i, n) => (
+            <li
+              key={i.id} role="option" aria-selected={i.id === valor}
+              onMouseDown={(e) => (e.preventDefault(), escolher(i))} onMouseEnter={() => setMarcado(n)}
+              className={`cursor-pointer px-3 py-1.5 leading-snug ${i.id === valor ? 'font-semibold text-blue-700' : 'text-stone-700'} ${n === marcado ? 'bg-blue-50' : ''}`}
+            >
+              {rotulo(i)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
