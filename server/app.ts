@@ -1,5 +1,6 @@
 import express from 'express';
 import { createAuthRouter, exigirSessao } from './auth.js';
+import { bancoDaSessao } from './session.js';
 import { createProdutosRouter } from './produtos.js';
 import { createNotasRouter } from './notas.js';
 import { createMenuFiscalRouter } from './menuFiscal.js';
@@ -18,6 +19,7 @@ export function createApp() {
   // Limite folgado para a venda e o XML do Menu Fiscal (a Vercel corta em 4,5 MB)
   app.use(express.json({ limit: '20mb' }));
 
+  app.use('/api', bancoDaSessao);
   app.use('/api', createAuthRouter());
   app.use('/api', createCaixaLocalRouter());
   app.use('/api', exigirSessao);

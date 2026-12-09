@@ -1,4 +1,6 @@
-import { SessionOptions } from 'iron-session';
+import type { NextFunction, Request, Response } from 'express';
+import { getIronSession, type SessionOptions } from 'iron-session';
+import { comBanco } from './banco.js';
 
 export interface SessionData {
   userId?: number;
@@ -13,6 +15,8 @@ export interface SessionData {
   /** Caixa deste computador (pdv_caixas), quando registrado */
   caixaId?: number;
   caixaNumero?: number;
+  /** Banco do usuário (server/banco.ts) */
+  banco?: string;
   isLoggedIn: boolean;
 }
 
@@ -33,10 +37,22 @@ export const sessionOptions: SessionOptions = {
   },
 };
 
+/** Antes de tudo que consulta o banco: a requisição inteira roda no banco do usuário, que o login gravou na sessão */
+export async function bancoDaSessao(req: Request, res: Response, next: NextFunction) {
+  try {
+    const s = await getIronSession<SessionData>(req, res, sessionOptions);
+    comBanco(s.isLoggedIn ? s.banco : null, next);
+  } catch (err) {
+    next(err);
+  }
+}
+
 /** Caixa (pdv_caixas) em que este computador foi registrado com o token */
 export interface TerminalData {
   caixaId?: number;
   token?: string;
+  /** Banco em que o caixa está cadastrado (server/banco.ts); sem ele, o padrão */
+  banco?: string;
 }
 
 /**

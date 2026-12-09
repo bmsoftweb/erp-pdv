@@ -2,6 +2,12 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.43 — 2026-12-09
+
+- Banco do ERP pelo login (`server/banco.ts`, cópia do Master): quem está no `bmsoft.login_banco` (a demonstração vai para o `bmerp_999999`) usa o banco dele na sessão, no caixa e na API; os outros continuam no `bmerp_000000`.
+- Checks de mesas/comandas e de estoque rodam na empresa 9991 do `bmerp_999999` (a demonstração saiu do `bmerp_000000`).
+- Baixa da venda: a escolha do local da baixa não pega localização do tipo `terceiros` (material em poder de terceiros, do erp-producao), que continua no custo médio.
+
 ## 0.1.42 — 2026-12-03
 
 - Garçom: sem o aviso "AGUARDE A EMISSÃO DO DOCUMENTO FISCAL" nas telas (decisão do cliente; continua no caixa, na pesagem e na pré-conta impressa).

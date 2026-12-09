@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { Router, Request, Response } from 'express';
+import { refBanco } from './banco.js';
 import { pool } from './db.js';
 import { empresaDa, grupoDa } from './auth.js';
 import { pafUf } from './acessoErp.js';
@@ -63,7 +64,7 @@ export const rota = (fn: (req: Request, res: Response, s: SessionData) => Promis
 
 /** Mesmo formato do criarToken do erp-nfe (e do BM-Bancos): base64url({uid, emp, exp}).assinatura */
 export function tokenPara(segredo: string, uid: number, emp: number) {
-  const corpo = Buffer.from(JSON.stringify({ uid, emp, exp: Date.now() + 5 * 60_000 })).toString('base64url');
+  const corpo = Buffer.from(JSON.stringify({ uid: refBanco(uid), emp, exp: Date.now() + 5 * 60_000 })).toString('base64url');
   return `${corpo}.${crypto.createHmac('sha256', segredo).update(corpo).digest('base64url')}`;
 }
 

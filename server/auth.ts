@@ -4,6 +4,7 @@ import { abrirSessao, autenticar, cabecalhoCupom, ehRestaurante, ErroAcesso, paf
 import { conferirCaixa, SEM_REGISTRO } from './caixas.js';
 import { sessionOptions, SessionData } from './session.js';
 import { pool } from './db.js';
+import { bancoDeQuemEntra } from './banco.js';
 
 /**
  * Entrada vinda do Master (lançador de módulos), sem a tela de login:
@@ -29,7 +30,7 @@ function voltaPermitida(v: string | null): URL | null {
 export function createAuthRouter() {
   const router = Router();
 
-  router.get('/entrar', async (req: Request, res: Response) => {
+  router.get('/entrar', bancoDeQuemEntra(pool), async (req: Request, res: Response) => {
     const q = new URL(req.originalUrl, 'http://localhost').searchParams;
     const volta = voltaPermitida(q.get('volta'));
     try {
@@ -55,7 +56,7 @@ export function createAuthRouter() {
     }
   });
 
-  router.post('/login', async (req: Request, res: Response) => {
+  router.post('/login', bancoDeQuemEntra(pool), async (req: Request, res: Response) => {
     try {
       const body = req.body;
       const login = String(body?.login || '').trim();

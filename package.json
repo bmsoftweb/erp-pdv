@@ -1,6 +1,6 @@
 {
     "name": "ai-studio-applet",
-    "version": "0.1.42",
+    "version": "0.1.43",
     "private": true,
     "scripts": {
         "dev": "tsx server.ts",

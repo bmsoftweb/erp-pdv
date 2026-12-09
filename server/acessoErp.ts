@@ -3,6 +3,7 @@ import { getIronSession } from 'iron-session';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { sessionOptions, SessionData } from './session.js';
+import { bancoAtual } from './banco.js';
 import { pool } from './db.js';
 
 // Login do ERP (mesmo do erp-vendas), usado pela tela de login (/api/login) e pela entrada vinda do Master (/api/entrar):
@@ -94,6 +95,7 @@ export async function abrirSessao(req: Request, res: Response, u: any, f: Filial
   session.perfil = u.perfil || '';
   session.caixaId = caixa ? Number(caixa.id) : undefined;
   session.caixaNumero = caixa ? Number(caixa.numero) : undefined;
+  session.banco = bancoAtual();
   session.isLoggedIn = true;
   await session.save();
   return session;

@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { getIronSession } from 'iron-session';
+import { acharBanco, BANCO_PADRAO, bancoAtual, comBanco } from './banco.js';
 import { pool } from './db.js';
 import { ErroAcesso, type Filial } from './acessoErp.js';
 import { sessionOptions, terminalOptions, type SessionData, type TerminalData } from './session.js';
@@ -51,7 +52,7 @@ export const SEM_REGISTRO = 428;
 async function caixaDoComputador(req: Request, res: Response) {
   const t = await getIronSession<TerminalData>(req, res, terminalOptions);
   if (!t.caixaId) return { t, caixa: null };
-  const [[c]]: any = await pool.query(`${SQL_CAIXA} WHERE c.id = ?`, [t.caixaId]);
+  const [[c]]: any = await comBanco(t.banco, () => pool.query(`${SQL_CAIXA} WHERE c.id = ?`, [t.caixaId]));
   if (!c || !c.ativo || c.token !== t.token) {
     throw new ErroAcesso(SEM_REGISTRO, 'O registro deste computador não vale mais (caixa desativado ou token trocado). Registre de novo com o token do caixa.');
   }
@@ -72,6 +73,10 @@ export async function conferirCaixa(req: Request, res: Response, u: any, filiais
   }
   const { t, caixa } = registro;
   if (!caixa) throw new ErroAcesso(SEM_REGISTRO, 'Este computador não está registrado em nenhum caixa. Registre com o token do caixa (BM-Master → Empresas → Configurações → Caixas (PDV)).');
+  // Caixa de um banco e usuário de outro: os ids não se comparam
+  if ((t.banco || BANCO_PADRAO) !== bancoAtual()) {
+    throw new ErroAcesso(SEM_REGISTRO, `Este computador é o caixa ${caixa.numero} de ${caixa.empresa_nome}, empresa não liberada para ${u.login}. Para usar aqui, registre com o token de um caixa da sua empresa.`);
+  }
   if (caixa.usuario_id != null && Number(caixa.usuario_id) !== Number(u.id)) {
     throw new ErroAcesso(403, `Este computador é o caixa ${caixa.numero} e só aceita o usuário ${caixa.login}.`);
   }
@@ -104,29 +109,36 @@ export function createCaixaLocalRouter() {
 
   // O token é a autorização e vale para um computador só: o primeiro registro o consome (registrado_em). Para outro
   // computador (ou o mesmo, depois de limpar o navegador), o BM-Master gera um token novo, que zera o registrado_em.
+  // Quem registra ainda não entrou: o token diz em que banco está o caixa.
   r.post('/caixa-local', async (req, res) => {
     try {
       const token = normalizarToken(req.body?.token);
       if (!token) return void res.status(400).json({ error: 'Token inválido: são 8 números (NNNN-NNNN).' });
-      const [[c]]: any = await pool.query(`${SQL_CAIXA} WHERE c.token = ? AND c.ativo = 1`, [token]);
-      if (!c) return void res.status(404).json({ error: 'Token não encontrado ou caixa inativo.' });
-      // Condicional no UPDATE: dois computadores registrando ao mesmo tempo, só um consome o token
-      const [uso]: any = await pool.query('UPDATE pdv_caixas SET registrado_em = ? WHERE id = ? AND token = ? AND registrado_em IS NULL', [dataHoraSql(), c.id, token]);
-      if (!uso.affectedRows) {
-        return void res.status(409).json({ error: `Este token já foi usado no computador do caixa ${c.numero}. Para registrar outro computador, gere um token novo no BM-Master (Empresas → Configurações → Caixas (PDV)).` });
-      }
-      const t = await getIronSession<TerminalData>(req, res, terminalOptions);
-      t.caixaId = Number(c.id);
-      t.token = token;
-      await t.save();
-      // Quem estava logado entrou sem as regras do caixa: entra de novo
-      (await getIronSession<SessionData>(req, res, sessionOptions)).destroy();
-      res.json({ caixa: resumo(c) });
+      const banco = await acharBanco(pool, 'SELECT 1 FROM pdv_caixas WHERE token = ? AND ativo = 1', [token]);
+      await comBanco(banco, () => registrar(req, res, token));
     } catch (e: any) {
       console.error('Registrar caixa:', e);
       res.status(500).json({ error: semTabela(e) ? 'Falta criar a tabela pdv_caixas (extras/2026-11-20_pdv_caixas.sql).' : 'Erro ao registrar o computador.' });
     }
   });
+
+  async function registrar(req: Request, res: Response, token: string) {
+    const [[c]]: any = await pool.query(`${SQL_CAIXA} WHERE c.token = ? AND c.ativo = 1`, [token]);
+    if (!c) return void res.status(404).json({ error: 'Token não encontrado ou caixa inativo.' });
+    // Condicional no UPDATE: dois computadores registrando ao mesmo tempo, só um consome o token
+    const [uso]: any = await pool.query('UPDATE pdv_caixas SET registrado_em = ? WHERE id = ? AND token = ? AND registrado_em IS NULL', [dataHoraSql(), c.id, token]);
+    if (!uso.affectedRows) {
+      return void res.status(409).json({ error: `Este token já foi usado no computador do caixa ${c.numero}. Para registrar outro computador, gere um token novo no BM-Master (Empresas → Configurações → Caixas (PDV)).` });
+    }
+    const t = await getIronSession<TerminalData>(req, res, terminalOptions);
+    t.caixaId = Number(c.id);
+    t.token = token;
+    t.banco = bancoAtual();
+    await t.save();
+    // Quem estava logado entrou sem as regras do caixa: entra de novo
+    (await getIronSession<SessionData>(req, res, sessionOptions)).destroy();
+    res.json({ caixa: resumo(c) });
+  }
 
   return r;
 }
