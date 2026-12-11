@@ -2,6 +2,11 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.44 — 2026-12-10
+
+- Login: "Manter Conectado" (sessão de 30 dias, até Sair), o último usuário já preenchido e a senha lembrada cifrada pelo servidor (o campo mostra só pontinhos; senha trocada pede de novo). Campos que o navegador reconhece para salvar a senha.
+- Saiu o "Lembrar neste dispositivo" (guardava a senha só em base64).
+
 ## 0.1.43 — 2026-12-09
 
 - Banco do ERP pelo login (`server/banco.ts`, cópia do Master): quem está no `bmsoft.login_banco` (a demonstração vai para o `bmerp_999999`) usa o banco dele na sessão, no caixa e na API; os outros continuam no `bmerp_000000`.

@@ -1,11 +1,9 @@
-﻿// "Lembrar neste dispositivo": usuário e senha do último acesso, guardados neste navegador (localStorage).
-// ATENÇÃO: o base64 só evita que a senha apareça legível de relance; NÃO é criptografia.
-const LEMBRETE = 'pdv_lembrar_login';
-
-export interface Lembrete {
-  login: string;
-  senha: string;
-}
+// Login: "Manter Conectado", último usuário e senha lembrada (o navegador embutido não tem cofre de senhas).
+// A senha lembrada é só o que o servidor devolve no login (a senha cifrada por ele, presa ao login): não se lê aqui,
+// o login manda isto no lugar da senha.
+const MANTER = 'pdv_manter';
+const ULTIMO = 'pdv_ultimo_login';
+const LEMBRETE = 'pdv_lembrete';
 
 /** O acesso ao storage pode lançar exceção (modo privado, bloqueio de cookies) */
 function seguro<T>(fn: () => T, padrao: T): T {
@@ -16,19 +14,21 @@ function seguro<T>(fn: () => T, padrao: T): T {
   }
 }
 
-export function lerLembrete(): Lembrete | null {
-  return seguro(() => {
-    const bruto = localStorage.getItem(LEMBRETE);
-    if (!bruto) return null;
-    const l = JSON.parse(bruto) as { login?: string; senha?: string };
-    return { login: String(l.login || ''), senha: l.senha ? decodeURIComponent(escape(atob(l.senha))) : '' };
-  }, null);
-}
+export const manterConectado = () => seguro(() => localStorage.getItem(MANTER) === '1', false);
+export const escolherManter = (v: boolean) => seguro(() => localStorage.setItem(MANTER, v ? '1' : '0'), undefined);
 
-export function salvarLembrete(login: string, senha: string) {
-  seguro(() => localStorage.setItem(LEMBRETE, JSON.stringify({ login, senha: senha ? btoa(unescape(encodeURIComponent(senha))) : '' })), undefined);
-}
+export const ultimoLogin = () => seguro(() => localStorage.getItem(ULTIMO) || '', '');
+export const guardarLogin = (login: string) => seguro(() => localStorage.setItem(ULTIMO, login), undefined);
 
-export function limparLembrete() {
-  seguro(() => localStorage.removeItem(LEMBRETE), undefined);
+export const lembreteDe = (login: string): string =>
+  seguro(() => {
+    const l = JSON.parse(localStorage.getItem(LEMBRETE) || 'null') as { login: string; lembrete: string } | null;
+    return l && l.login === login.trim().toLowerCase() ? l.lembrete : '';
+  }, '');
+
+export function guardarLembrete(login: string, lembrete: string | null) {
+  seguro(() => {
+    if (lembrete) localStorage.setItem(LEMBRETE, JSON.stringify({ login: login.trim().toLowerCase(), lembrete }));
+    else localStorage.removeItem(LEMBRETE);
+  }, undefined);
 }

@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import { getIronSession } from 'iron-session';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
-import { sessionOptions, SessionData } from './session.js';
+import { sessaoMantida, sessionOptions, SessionData } from './session.js';
 import { bancoAtual } from './banco.js';
 import { pool } from './db.js';
 
@@ -83,9 +83,9 @@ export async function autenticar(login: string, senha: string): Promise<{ u: any
 }
 
 /** Abre a sessão do PDV na filial escolhida (e no caixa deste computador, quando registrado) */
-export async function abrirSessao(req: Request, res: Response, u: any, f: Filial, caixa?: { id: number; numero: number } | null) {
+export async function abrirSessao(req: Request, res: Response, u: any, f: Filial, caixa?: { id: number; numero: number } | null, manter = false) {
   await pool.query('UPDATE sys_usuarios SET ultimo_acesso = NOW() WHERE id = ?', [u.id]).catch(() => {});
-  const session = await getIronSession<SessionData>(req, res, sessionOptions);
+  const session = await getIronSession<SessionData>(req, res, manter ? sessaoMantida : sessionOptions);
   session.userId = Number(u.id);
   session.userName = String(u.nome || u.login);
   session.empresaId = Number(f.id);
